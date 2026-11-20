@@ -1,0 +1,276 @@
+:root {
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  color: #1b302b;
+  background: #f5f5ef;
+  font-synthesis: none;
+  line-height: 1.5;
+  --accent: #164b41;
+  --border: #cdd7d1;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+a {
+  color: inherit;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button {
+  background: var(--accent);
+  color: white;
+  padding: 0.75rem 1.1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.65rem;
+  cursor: pointer;
+  font-weight: 650;
+}
+button:hover {
+  filter: brightness(0.93);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+button.secondary {
+  color: var(--accent);
+  background: transparent;
+}
+:focus-visible {
+  outline: 3px solid #976d18;
+  outline-offset: 3px;
+}
+.site-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  max-width: 1240px;
+  margin: auto;
+  padding: 1.5rem 2rem;
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  font-size: 1.2rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+.brand span {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 450;
+  color: #586d63;
+}
+.account {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+main {
+  max-width: 1240px;
+  margin: auto;
+  padding: 2.5rem 2rem;
+}
+.intro h1 {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  margin: 0.6rem 0 1rem;
+  font-weight: 650;
+}
+.intro > p:last-child {
+  color: #53655e;
+  font-size: 1.05rem;
+}
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #4a6459;
+  margin: 0 0 0.6rem;
+}
+.notice {
+  padding: 1rem 1.2rem;
+  border: 1px solid #d4c799;
+  background: #fff9e5;
+  border-radius: 0.75rem;
+  margin: 1.75rem 0;
+  color: #5e4f23;
+  font-size: 0.9rem;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.card {
+  background: #fff;
+  padding: 1.75rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  min-width: 0;
+}
+h2 {
+  font-size: 1.4rem;
+  line-height: 1.3;
+  margin: 0.5rem 0 0.75rem;
+}
+h3 {
+  font-size: 1.05rem;
+  margin: 0;
+}
+.muted,
+.empty {
+  color: #53655e;
+  font-size: 0.92rem;
+}
+.login {
+  max-width: 520px;
+}
+form {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+form button {
+  justify-self: start;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.2rem;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  min-width: 0;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #9bab9f;
+  border-radius: 0.5rem;
+  padding: 0.7rem;
+  background: white;
+  color: #1b302b;
+  font-weight: 400;
+}
+textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+.feedback {
+  border-left: 3px solid #b22f35;
+  padding: 0.6rem 1rem;
+  background: #fff0f0;
+  color: #85292b;
+  overflow-wrap: anywhere;
+}
+.goals {
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 1.5rem;
+}
+.goals li {
+  border-top: 1px solid var(--border);
+  padding-top: 1.25rem;
+}
+.goal-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.badge {
+  border-radius: 2rem;
+  background: #e6efe8;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.72rem;
+  color: #245344;
+}
+dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+dt {
+  color: #586d63;
+  font-size: 0.75rem;
+}
+dd {
+  margin: 0.15rem 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.risk {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+footer {
+  max-width: 1240px;
+  margin: auto;
+  border-top: 1px solid var(--border);
+  padding: 1.5rem 2rem;
+  color: #586d63;
+  font-size: 0.8rem;
+}
+.skip {
+  position: absolute;
+  left: -10000px;
+}
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+  padding: 1rem;
+  z-index: 1;
+  background: white;
+}
+@media (max-width: 850px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 520px) {
+  main,
+  .site-header,
+  footer {
+    padding: 1.25rem;
+  }
+  .card {
+    padding: 1.25rem;
+  }
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .account {
+    font-size: 0.8rem;
+    gap: 0.5rem;
+  }
+  .account button {
+    padding: 0.5rem;
+  }
+}
