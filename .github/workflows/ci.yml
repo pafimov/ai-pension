@@ -16,12 +16,6 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U pension" --health-interval 5s
           --health-timeout 3s --health-retries 20
-    env:
-      POSTGRES_DB: pension
-      POSTGRES_USER: pension
-      POSTGRES_PASSWORD: ci-only-not-for-deployment
-      POSTGRES_HOST: localhost
-      TEST_POSTGRES: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,6 +24,12 @@ jobs:
         with: {version: "0.13.9", python-version: "3.12"}
       - run: make install
       - run: make check
+        env:
+          POSTGRES_DB: pension
+          POSTGRES_USER: pension
+          POSTGRES_PASSWORD: ci-only-not-for-deployment
+          POSTGRES_HOST: localhost
+          TEST_POSTGRES: "1"
       - name: Audit Python runtime dependencies
         run: |
           uv export --directory backend --frozen --no-dev --format requirements-txt --output-file /tmp/runtime-requirements.txt > /dev/null
