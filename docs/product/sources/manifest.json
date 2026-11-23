@@ -21,8 +21,9 @@
   },
   {
     "source": "newРоадмап.xlsx",
-    "sha256": "51c1f6f97d3d68fb5628df881cf6da89b7093b73b9b54a8fcfc7fd373c6cd8af",
+    "sha256": "62166839fc220db9ad9f6cf939074c64136f53d7dce27748a4bd4b98aac29808",
+    "attachment": "roadmap.xlsx",
     "normalized": "roadmap.csv",
-    "notes": "Only task fields A:G; Gantt formulas omitted; source statuses unchanged"
+    "notes": "Вложение сохраняет диаграмму Ганта. Из метаданных удалены локальный путь и имя редактора. Имя исполнителя заменено на «Автор проекта» в обеих версиях. CSV содержит поля задач A:G со статусами из исходной таблицы."
   }
 ]
