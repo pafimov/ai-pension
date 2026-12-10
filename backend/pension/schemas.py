@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -5,33 +6,37 @@ from uuid import UUID
 
 from django.utils import timezone
 from ninja import Schema
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
-Money = Annotated[Decimal, Field(ge=0, max_digits=16, decimal_places=2)]
+
+def money_is_string(value):
+    if not isinstance(value, str):
+        raise ValueError("Передавайте денежные суммы десятичной строкой")
+    return value
+
+
+Money = Annotated[
+    Decimal,
+    Field(ge=0, max_digits=16, decimal_places=2),
+    BeforeValidator(money_is_string, json_schema_input_type=str),
+]
+PositiveMoney = Annotated[
+    Decimal,
+    Field(gt=0, max_digits=16, decimal_places=2),
+    BeforeValidator(money_is_string, json_schema_input_type=str),
+]
+PayoutMonths = Annotated[int, Field(strict=True, ge=1, le=1200)]
 
 
 class GoalInput(Schema):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    monthly_income: Annotated[Decimal, Field(gt=0, max_digits=16, decimal_places=2)]
+    monthly_income: PositiveMoney
     money_basis: Literal["today", "future"]
     payout_start: date
-    payout_months: Annotated[int, Field(strict=True, ge=1, le=1200)]
+    payout_months: PayoutMonths
     initial_capital: Money
     monthly_contribution: Money
     risk_notes: Annotated[str, Field(min_length=1, max_length=1000)]
-
-    @field_validator(
-        "monthly_income",
-        "initial_capital",
-        "monthly_contribution",
-        mode="before",
-        json_schema_input_type=str,
-    )
-    @classmethod
-    def money_is_string(cls, value):
-        if not isinstance(value, str):
-            raise ValueError("Передавайте денежные суммы десятичной строкой")
-        return value
 
     @field_validator("payout_start")
     @classmethod
@@ -83,5 +88,60 @@ class Confirmation(Schema):
         return value
 
 
+class OnboardingBudgetInput(Schema):
+    model_config = ConfigDict(extra="forbid")
+    take_home_income: Money
+    monthly_expenses: Money
+
+    @property
+    def monthly_budget(self) -> Decimal:
+        return max(Decimal("0"), self.take_home_income - self.monthly_expenses)
+
+
+class OnboardingPreviewInput(Confirmation, OnboardingBudgetInput):
+    monthly_income: PositiveMoney
+    payout_start: date
+    payout_months: PayoutMonths
+    initial_capital: Money
+    monthly_contribution: Money
+
+    @field_validator("payout_start", mode="before")
+    @classmethod
+    def valid_start(cls, value):
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-01", value):
+            raise ValueError("Укажите первый день месяца в формате ГГГГ-ММ-01")
+        return value
+
+    @model_validator(mode="after")
+    def fit_monthly_budget(self):
+        if self.monthly_contribution > self.monthly_budget:
+            raise ValueError("Взнос превышает сумму, которая остаётся после расходов")
+        return self
+
+
+class OnboardingBudget(Schema):
+    monthly_budget: str
+
+
+class OnboardingPreview(OnboardingBudget):
+    as_of: date
+    months_to_payout: int
+    projected_capital: str
+    projected_monthly_income: str
+    required_capital: str
+    required_monthly_contribution: str | None
+    capital_shortfall: str
+
+
 class Error(Schema):
     message: str
+
+
+class ValidationIssue(Schema):
+    loc: list[str | int]
+    msg: str
+    type: str
+
+
+class RequestValidationError(Schema):
+    detail: list[ValidationIssue]

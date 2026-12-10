@@ -12,7 +12,7 @@ skip = {".git", ".venv", "node_modules", "dist", "__pycache__", ".pytest_cache",
 public_hosts = {
     "docs.astral.sh", "docs.djangoproject.com", "eslint.org", "files.pythonhosted.org",
     "github.com", "opencollective.com", "pypi.org", "react.dev", "registry.npmjs.org",
-    "tidelift.com",
+    "sfr.gov.ru", "tidelift.com",
 }
 local_test_hosts = {"localhost", "127.0.0.1", "api", "attacker.invalid"}
 image_registries = {"docker.io", "ghcr.io"}

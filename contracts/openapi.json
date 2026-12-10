@@ -129,6 +129,104 @@
           }
         ]
       }
+    },
+    "/api/v1/onboarding/budget": {
+      "post": {
+        "operationId": "onboardingBudget",
+        "summary": "Onboarding Budget",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingBudget"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingBudgetInput"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/v1/onboarding/preview": {
+      "post": {
+        "operationId": "onboardingPreview",
+        "summary": "Onboarding Preview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingPreview"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingPreviewInput"
+              }
+            }
+          },
+          "required": true
+        }
+      }
     }
   },
   "components": {
@@ -302,6 +400,196 @@
           "confirmed"
         ],
         "title": "Confirmation",
+        "type": "object"
+      },
+      "OnboardingBudget": {
+        "properties": {
+          "monthly_budget": {
+            "title": "Monthly Budget",
+            "type": "string"
+          }
+        },
+        "required": [
+          "monthly_budget"
+        ],
+        "title": "OnboardingBudget",
+        "type": "object"
+      },
+      "RequestValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationIssue"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "RequestValidationError",
+        "type": "object"
+      },
+      "ValidationIssue": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Loc",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Msg",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationIssue",
+        "type": "object"
+      },
+      "OnboardingBudgetInput": {
+        "additionalProperties": false,
+        "properties": {
+          "take_home_income": {
+            "title": "Take Home Income",
+            "type": "string"
+          },
+          "monthly_expenses": {
+            "title": "Monthly Expenses",
+            "type": "string"
+          }
+        },
+        "required": [
+          "take_home_income",
+          "monthly_expenses"
+        ],
+        "title": "OnboardingBudgetInput",
+        "type": "object"
+      },
+      "OnboardingPreview": {
+        "properties": {
+          "monthly_budget": {
+            "title": "Monthly Budget",
+            "type": "string"
+          },
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "months_to_payout": {
+            "title": "Months To Payout",
+            "type": "integer"
+          },
+          "projected_capital": {
+            "title": "Projected Capital",
+            "type": "string"
+          },
+          "projected_monthly_income": {
+            "title": "Projected Monthly Income",
+            "type": "string"
+          },
+          "required_capital": {
+            "title": "Required Capital",
+            "type": "string"
+          },
+          "required_monthly_contribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Monthly Contribution"
+          },
+          "capital_shortfall": {
+            "title": "Capital Shortfall",
+            "type": "string"
+          }
+        },
+        "required": [
+          "monthly_budget",
+          "as_of",
+          "months_to_payout",
+          "projected_capital",
+          "projected_monthly_income",
+          "required_capital",
+          "required_monthly_contribution",
+          "capital_shortfall"
+        ],
+        "title": "OnboardingPreview",
+        "type": "object"
+      },
+      "OnboardingPreviewInput": {
+        "additionalProperties": false,
+        "properties": {
+          "take_home_income": {
+            "title": "Take Home Income",
+            "type": "string"
+          },
+          "monthly_expenses": {
+            "title": "Monthly Expenses",
+            "type": "string"
+          },
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "monthly_income": {
+            "title": "Monthly Income",
+            "type": "string"
+          },
+          "payout_start": {
+            "format": "date",
+            "title": "Payout Start",
+            "type": "string"
+          },
+          "payout_months": {
+            "maximum": 1200,
+            "minimum": 1,
+            "title": "Payout Months",
+            "type": "integer"
+          },
+          "initial_capital": {
+            "title": "Initial Capital",
+            "type": "string"
+          },
+          "monthly_contribution": {
+            "title": "Monthly Contribution",
+            "type": "string"
+          }
+        },
+        "required": [
+          "take_home_income",
+          "monthly_expenses",
+          "confirmed",
+          "monthly_income",
+          "payout_start",
+          "payout_months",
+          "initial_capital",
+          "monthly_contribution"
+        ],
+        "title": "OnboardingPreviewInput",
         "type": "object"
       }
     },
