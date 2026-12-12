@@ -14,24 +14,24 @@ export function Landing({
       <section className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-copy">
           <h1 id="landing-title">
-            Тебе 50.
-            <br />
-            <span>Утро теперь твоё.</span>
+            Тебе 50. <span>Утро теперь твоё.</span>
           </h1>
-          <p>
-            Представь, что бывшие коллеги идут на работу. Ты смотришь на них из окна и сам решаешь,
-            как провести день.
-          </p>
-          <p>
-            Хочешь так же? Прикинь, сколько нужно откладывать, чтобы к выбранному возрасту жить на
-            личные накопления.
-          </p>
-          <div className="landing-actions">
-            <button type="button" className="action" onClick={onStart}>
-              {hasStarted ? 'Продолжить план' : 'Составить свой план'}
-              <span aria-hidden="true">→</span>
-            </button>
-            <span>Без регистрации</span>
+          <div className="landing-intro">
+            <p>
+              Представь, что бывшие коллеги идут на работу. Ты смотришь на них из окна и сам
+              решаешь, как провести день.
+            </p>
+            <p>
+              Хочешь так же? Прикинь, сколько нужно откладывать, чтобы к выбранному возрасту жить на
+              личные накопления.
+            </p>
+            <div className="landing-actions">
+              <button type="button" className="action" onClick={onStart}>
+                {hasStarted ? 'Продолжить план' : 'Составить свой план'}
+                <span aria-hidden="true">→</span>
+              </button>
+              <span>Без регистрации</span>
+            </div>
           </div>
         </div>
         <div className="hero-art">

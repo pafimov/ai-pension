@@ -5,16 +5,20 @@
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  color: #202c26;
-  background: #faf8f3;
+  --page: #f5f5f7;
+  --surface: #fff;
+  --subtle: #f4f6f9;
+  --ink: #1a1c22;
+  --muted: #535a66;
+  --border: #dce2e9;
+  --accent: #005ac7;
+  --accent-dark: #0047a1;
+  --soft: #edf4ff;
+  color: var(--ink);
+  background: var(--page);
+  color-scheme: light;
   font-synthesis: none;
-  line-height: 1.5;
-  --accent: #245746;
-  --accent-dark: #173d31;
-  --ink: #202c26;
-  --muted: #4c6057;
-  --border: #dce3da;
-  --soft: #eaf2eb;
+  line-height: 1.55;
 }
 
 * {
@@ -48,7 +52,7 @@ button {
   min-height: 48px;
   padding: 0.7rem 1.15rem;
   border: 1px solid transparent;
-  border-radius: 0.9rem;
+  border-radius: 999px;
   cursor: pointer;
   font-weight: 680;
 }
@@ -64,7 +68,7 @@ button:disabled {
 
 button.secondary {
   color: var(--ink);
-  background: #fff;
+  background: var(--surface);
   border-color: var(--border);
 }
 
@@ -90,7 +94,7 @@ footer {
 }
 
 .site-header {
-  min-height: 81px;
+  min-height: 72px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -108,19 +112,19 @@ footer {
   align-items: center;
   gap: 0.65rem;
   font-size: 1.13rem;
-  font-weight: 760;
+  font-weight: 710;
   letter-spacing: -0.035em;
   text-decoration: none;
 }
 
 .brand-mark {
-  width: 35px;
-  height: 35px;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
   flex: 0 0 auto;
   border-radius: 11px;
-  background: var(--accent);
+  background: var(--ink);
 }
 
 .brand-mark::before {
@@ -128,7 +132,7 @@ footer {
   height: 17px;
   border: 3px solid #fff;
   border-radius: 50%;
-  border-right-color: #edcc83;
+  border-right-color: #83b7ff;
   transform: rotate(-35deg);
   content: '';
 }
@@ -136,7 +140,7 @@ footer {
 .nav-link,
 .account-link {
   font-size: 0.875rem;
-  font-weight: 680;
+  font-weight: 620;
   text-decoration: none;
 }
 
@@ -150,7 +154,7 @@ footer {
 }
 
 main {
-  padding-block: 34px 72px;
+  padding-block: 28px 76px;
   flex: 1;
 }
 
@@ -170,8 +174,8 @@ h3 {
 .card {
   padding: clamp(1.3rem, 4vw, 2.5rem);
   border: 1px solid var(--border);
-  border-radius: clamp(1.3rem, 4vw, 2rem);
-  background: #fff;
+  border-radius: clamp(1.2rem, 3vw, 1.75rem);
+  background: var(--surface);
   min-width: 0;
 }
 
@@ -265,16 +269,17 @@ textarea {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  border: 1px solid #a7b5ab;
+  border: 1px solid #838c9b;
   border-radius: 0.75rem;
   padding: 0.72rem;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   font-weight: 450;
 }
 
-input::placeholder {
-  color: #697b71;
+input::placeholder,
+textarea::placeholder {
+  color: #626a78;
 }
 
 input[aria-invalid='true'] {
@@ -371,7 +376,7 @@ footer {
   top: 1rem;
   padding: 1rem;
   z-index: 1;
-  background: #fff;
+  background: var(--surface);
 }
 
 .visually-hidden {

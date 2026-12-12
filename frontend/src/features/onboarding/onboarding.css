@@ -1,32 +1,38 @@
 .landing-hero {
   display: grid;
-  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  gap: clamp(1.75rem, 3.4vw, 2.8rem);
+}
+
+.landing-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   align-items: center;
-  gap: clamp(24px, 5vw, 72px);
+  gap: clamp(1.25rem, 4vw, 4rem);
+  padding-block-start: clamp(0.5rem, 2vw, 1.5rem);
 }
 
 .landing-copy h1 {
-  font-family: Georgia, serif;
-  font-size: clamp(3.2rem, 5.85vw, 5.65rem);
-  font-weight: 400;
-  letter-spacing: -0.055em;
-  line-height: 1.01;
+  font-size: clamp(3.2rem, 5.6vw, 4.85rem);
+  font-weight: 720;
+  letter-spacing: -0.06em;
+  line-height: 1.02;
 }
 
 .landing-copy h1 span {
-  color: var(--accent);
+  display: block;
 }
 
-.landing-copy > p {
-  max-width: 27rem;
-  margin-top: 1.4rem;
+.landing-intro {
+  max-width: 29rem;
+}
+
+.landing-intro > p {
   color: var(--muted);
-  font-size: clamp(1.05rem, 1.8vw, 1.25rem);
-  line-height: 1.48;
+  font-size: clamp(1rem, 1.5vw, 1.12rem);
 }
 
-.landing-copy > p + p {
-  margin-top: 0.75rem;
+.landing-intro > p + p {
+  margin-top: 0.55rem;
 }
 
 .landing-actions {
@@ -34,7 +40,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1rem;
-  margin-top: 1.65rem;
+  margin-top: 1.15rem;
 }
 
 .landing-actions > span {
@@ -46,19 +52,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 1.15rem;
-  min-height: 55px;
+  gap: 0.75rem;
+  min-height: 50px;
+  padding-inline: 1.35rem;
 }
 
 .action span {
-  font-size: 1.35rem;
+  font-size: 1.2rem;
   line-height: 1;
 }
 
 .hero-art {
-  aspect-ratio: 1.26;
-  background: #dfd1bd;
-  border-radius: 2rem;
+  height: clamp(20rem, 39vw, 30rem);
+  background: var(--border);
+  border-radius: clamp(1.25rem, 3vw, 2rem);
   overflow: hidden;
 }
 
@@ -67,7 +74,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 55% center;
+  object-position: center 31%;
 }
 
 .landing-guide {
@@ -76,8 +83,8 @@
 
 .landing-guide h2 {
   font-size: clamp(2rem, 4vw, 3.2rem);
-  font-weight: 740;
-  letter-spacing: -0.06em;
+  font-weight: 710;
+  letter-spacing: -0.05em;
 }
 
 .guide-grid {
@@ -89,10 +96,10 @@
 
 .guide-grid article {
   min-width: 0;
-  padding: 1.35rem;
+  padding: clamp(1.2rem, 2.2vw, 1.7rem);
   border: 1px solid var(--border);
   border-radius: 1.35rem;
-  background: #fff;
+  background: var(--surface);
 }
 
 .guide-grid h3 {
@@ -118,8 +125,8 @@
   width: 39px;
   height: 39px;
   border-radius: 12px;
-  color: var(--accent-dark);
-  background: var(--soft);
+  color: var(--ink);
+  background: var(--subtle);
 }
 
 .guide-icon::before,
@@ -217,8 +224,8 @@ progress::-moz-progress-bar {
 .journey-card h1 {
   max-width: 13em;
   font-size: clamp(2rem, 4.3vw, 3.15rem);
-  font-weight: 750;
-  letter-spacing: -0.057em;
+  font-weight: 710;
+  letter-spacing: -0.05em;
 }
 
 .journey-form {
@@ -261,7 +268,7 @@ progress::-moz-progress-bar {
   padding: 1rem;
   border: 1px solid var(--border);
   border-radius: 1rem;
-  background: var(--soft);
+  background: var(--subtle);
 }
 
 .income-sources h2,
@@ -293,7 +300,7 @@ progress::-moz-progress-bar {
   gap: 0.45rem;
   padding: 0.65rem;
   color: var(--ink);
-  background: #faf8f3;
+  background: var(--subtle);
   border: 1px solid var(--border);
   border-radius: 0.9rem;
   cursor: pointer;
@@ -382,6 +389,7 @@ progress::-moz-progress-bar {
 .review-row dd {
   font-weight: 720;
   line-height: 1.3;
+  font-variant-numeric: tabular-nums;
 }
 
 .text-button {
@@ -396,7 +404,7 @@ progress::-moz-progress-bar {
 .calculation-note {
   padding: 0.75rem 0.9rem;
   border-radius: 0.8rem;
-  background: #f5f6f1;
+  background: var(--subtle);
   color: var(--muted);
   font-size: 0.88rem;
 }
@@ -416,52 +424,59 @@ progress::-moz-progress-bar {
   gap: 0.35rem;
   padding: clamp(1rem, 3.5vw, 1.65rem);
   border-radius: 1.2rem;
-  background: var(--accent-dark);
-  color: #fff;
+  background: var(--soft);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
 .result-hero strong {
   font-size: clamp(2rem, 6.5vw, 4rem);
-  font-weight: 750;
+  font-weight: 730;
   letter-spacing: -0.055em;
   line-height: 1.14;
+  font-variant-numeric: tabular-nums;
 }
 
 .result-hero span {
-  color: #e1eee5;
+  color: var(--muted);
   font-size: 0.91rem;
 }
 
 .result-metrics {
-  margin-block: 0.9rem;
-  gap: 0.6rem;
+  margin-block: 1rem 0.75rem;
+  gap: 0 1.15rem;
 }
 
 .result-metrics > div {
-  padding: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 0.8rem;
+  min-width: 0;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--border);
 }
 
 .result-metrics dd {
   font-weight: 730;
   font-size: clamp(0.94rem, 3.2vw, 1.2rem);
+  font-variant-numeric: tabular-nums;
 }
 
 .result-note {
   margin-block: 0.75rem;
   padding: 0.85rem 0.9rem;
   border-radius: 0.8rem;
-  background: #fff4d6;
-  color: #49370b;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
   font-size: 0.93rem;
   overflow-wrap: anywhere;
 }
 
 .result-note-covered {
-  background: var(--soft);
-  color: var(--accent-dark);
+  background: var(--subtle);
+}
+
+.result-amount {
+  display: inline-block;
+  max-inline-size: 100%;
 }
 
 .result-formulas {
@@ -471,6 +486,7 @@ progress::-moz-progress-bar {
 .result-formulas dd {
   color: var(--ink);
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .plan-assumptions {
@@ -486,10 +502,10 @@ progress::-moz-progress-bar {
   justify-content: space-between;
   gap: 0.85rem;
   margin-top: 1.45rem;
-  padding: 1rem;
+  padding: clamp(1rem, 3vw, 1.3rem);
   border: 1px solid var(--border);
   border-radius: 1rem;
-  background: var(--soft);
+  background: var(--subtle);
 }
 
 .result-next > div {
@@ -515,27 +531,24 @@ progress::-moz-progress-bar {
 
 @media (max-width: 850px) {
   .landing-copy h1 {
-    font-size: clamp(2.6rem, 6vw, 4.35rem);
+    font-size: clamp(2.65rem, 6vw, 3.9rem);
   }
 
   .hero-art {
-    aspect-ratio: 1.1;
+    height: auto;
+    aspect-ratio: 1.85;
   }
 }
 
 @media (max-width: 640px) {
-  .landing-hero,
+  .landing-copy,
   .guide-grid,
   .income-sources {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .landing-copy h1 {
-    font-size: clamp(2.8rem, 11vw, 4.4rem);
-  }
-
-  .landing-copy > p {
-    margin-top: 1rem;
+    font-size: clamp(2.5rem, 10.6vw, 4rem);
   }
 
   .landing-actions {
@@ -543,8 +556,7 @@ progress::-moz-progress-bar {
   }
 
   .hero-art {
-    border-radius: 1.45rem;
-    aspect-ratio: 1.46;
+    aspect-ratio: 1.48;
   }
 
   .guide-grid {
@@ -559,10 +571,6 @@ progress::-moz-progress-bar {
     grid-column: 1 / -1;
   }
 
-  .review-row button {
-    min-height: 38px;
-  }
-
   .result-hero strong {
     font-size: clamp(1.8rem, 10vw, 3.5rem);
   }
@@ -572,6 +580,15 @@ progress::-moz-progress-bar {
   .step-actions button {
     padding-inline: 0.75rem;
     font-size: 0.9rem;
+  }
+
+  .result-hero ~ .step-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .result-formulas {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

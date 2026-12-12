@@ -50,7 +50,10 @@ export function Result({ answers, result }: { answers: Answers; result: Onboardi
         </p>
       ) : (
         <p className="result-note">
-          <strong>К началу выплат не хватает {formatMoney(result.capital_shortfall)}.</strong>{' '}
+          <strong>
+            К началу выплат не хватает{' '}
+            <span className="result-amount">{formatMoney(result.capital_shortfall)}</span>.
+          </strong>{' '}
           {adjustment}
         </p>
       )}

@@ -14,13 +14,13 @@
 }
 
 .savings-guide-header {
-  background: var(--soft);
+  background: var(--surface);
 }
 
 .savings-guide-header h1 {
   font-size: clamp(2.15rem, 6vw, 4.2rem);
-  font-weight: 750;
-  letter-spacing: -0.055em;
+  font-weight: 710;
+  letter-spacing: -0.05em;
 }
 
 .savings-guide-header > p {
@@ -30,14 +30,15 @@
 
 .savings-guide-header .savings-guide-note {
   margin-top: 1.15rem;
-  padding-inline-start: 0.9rem;
-  border-inline-start: 3px solid var(--accent);
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.8rem;
+  background: var(--subtle);
 }
 
 .savings-guide-section {
   display: grid;
   gap: 0.9rem;
-  background: #fff;
+  background: var(--surface);
 }
 
 .savings-guide-section h2 {
@@ -67,6 +68,10 @@
   min-width: 0;
   padding: 0.95rem 1rem;
   border-radius: 0.9rem;
+  background: var(--subtle);
+}
+
+.savings-guide-example {
   background: var(--soft);
 }
 
@@ -77,9 +82,10 @@
 
 .savings-guide-example strong,
 .savings-guide-terms dd {
-  color: var(--accent-dark);
+  color: var(--ink);
   font-size: 1.35rem;
   font-weight: 730;
+  font-variant-numeric: tabular-nums;
 }
 
 .savings-guide-terms {
