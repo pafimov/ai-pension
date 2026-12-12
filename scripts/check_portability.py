@@ -10,9 +10,9 @@ import re
 root = Path(__file__).resolve().parents[1]
 skip = {".git", ".venv", "node_modules", "dist", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "artifacts", "test-results", "playwright-report"}
 public_hosts = {
-    "docs.astral.sh", "docs.djangoproject.com", "eslint.org", "files.pythonhosted.org",
+    "docs.astral.sh", "docs.djangoproject.com", "eslint.org", "files.pythonhosted.org", "fincult.info",
     "github.com", "opencollective.com", "pypi.org", "react.dev", "registry.npmjs.org",
-    "sfr.gov.ru", "tidelift.com",
+    "sfr.gov.ru", "tidelift.com", "www.nalog.gov.ru",
 }
 local_test_hosts = {"localhost", "127.0.0.1", "api", "attacker.invalid"}
 image_registries = {"docker.io", "ghcr.io"}

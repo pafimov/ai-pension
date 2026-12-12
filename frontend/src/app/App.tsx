@@ -3,15 +3,22 @@ import { Login } from '../features/auth/Login';
 import { Account } from '../features/goals/Account';
 import { Landing } from '../features/onboarding/Landing';
 import { Onboarding } from '../features/onboarding/Onboarding';
+import { SavingsGuide } from '../features/onboarding/SavingsGuide';
 import { api } from '../shared/api/client';
 import type { Session } from '../shared/api/client';
 
-type Screen = 'home' | 'onboarding' | 'account';
+type Screen = 'home' | 'onboarding' | 'guide' | 'account';
 
-const paths: Record<Screen, string> = { home: '/', onboarding: '/plan', account: '/goals' };
+const paths: Record<Screen, string> = {
+  home: '/',
+  onboarding: '/plan',
+  guide: '/guide',
+  account: '/goals',
+};
 
 function currentScreen(): Screen {
   if (window.location.pathname === paths.onboarding) return 'onboarding';
+  if (window.location.pathname === paths.guide) return 'guide';
   return window.location.pathname === paths.account ? 'account' : 'home';
 }
 
@@ -104,7 +111,15 @@ export function App() {
         </nav>
       </header>
       <main id="main" tabIndex={-1}>
-        {screen === 'home' && <Landing onStart={start} hasStarted={hasStarted} />}
+        {screen === 'home' && (
+          <Landing
+            onStart={start}
+            hasStarted={hasStarted}
+            onGuide={() => {
+              navigate('guide');
+            }}
+          />
+        )}
         {hasStarted && (
           <div hidden={screen !== 'onboarding'}>
             <Onboarding
@@ -117,9 +132,13 @@ export function App() {
               onAccount={() => {
                 navigate('account');
               }}
+              onGuide={() => {
+                navigate('guide');
+              }}
             />
           </div>
         )}
+        {screen === 'guide' && <SavingsGuide hasStarted={hasStarted} onPlan={start} />}
         {screen === 'account' &&
           (session?.user ? (
             <Account key={session.user.username} user={session.user.username} onLogout={logout} />

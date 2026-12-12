@@ -5,16 +5,16 @@
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  color: #141931;
-  background: #f7f8fc;
+  color: #202c26;
+  background: #faf8f3;
   font-synthesis: none;
   line-height: 1.5;
-  --accent: #2848e6;
-  --accent-dark: #1935c5;
-  --ink: #141931;
-  --muted: #565e76;
-  --border: #dce1ed;
-  --soft: #eef1ff;
+  --accent: #245746;
+  --accent-dark: #173d31;
+  --ink: #202c26;
+  --muted: #4c6057;
+  --border: #dce3da;
+  --soft: #eaf2eb;
 }
 
 * {
@@ -128,7 +128,7 @@ footer {
   height: 17px;
   border: 3px solid #fff;
   border-radius: 50%;
-  border-right-color: #ffda44;
+  border-right-color: #edcc83;
   transform: rotate(-35deg);
   content: '';
 }
@@ -265,7 +265,7 @@ textarea {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  border: 1px solid #aeb8d1;
+  border: 1px solid #a7b5ab;
   border-radius: 0.75rem;
   padding: 0.72rem;
   background: #fff;
@@ -274,7 +274,7 @@ textarea {
 }
 
 input::placeholder {
-  color: #717a93;
+  color: #697b71;
 }
 
 input[aria-invalid='true'] {

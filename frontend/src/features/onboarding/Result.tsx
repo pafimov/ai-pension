@@ -5,15 +5,26 @@ import type { OnboardingPreview } from '../../shared/api/client';
 export function Result({ answers, result }: { answers: Answers; result: OnboardingPreview }) {
   const required = result.required_monthly_contribution;
   const beyondBudget = required !== null && exceedsAmount(required, result.monthly_budget);
+  const hasShortfall = result.capital_shortfall !== '0.00';
+  let adjustment = 'Если начать выплаты позже, появится время накопить.';
+  if (result.monthly_budget === '0.00' && result.projected_capital === '0.00') {
+    adjustment = 'Сейчас после расходов нет денег на взнос. Проверь доход и расходы в плане.';
+  } else if (beyondBudget) {
+    adjustment = `Нужный взнос выше остатка после расходов (${formatMoney(result.monthly_budget)} в месяц). Попробуй начать выплаты позже или снизить цель.`;
+  } else if (required !== null) {
+    adjustment = `Попробуй увеличить взнос до ${formatMoney(required)} в месяц или начать выплаты позже.`;
+  }
   return (
     <>
       <p className="step-description">
         Начало выплат {formatMonth(answers.start)}. Срок {answers.duration} мес.
       </p>
       <div className="result-hero">
-        <p>Доход из твоих накоплений в месяц</p>
+        <p>Столько можно брать из накоплений в месяц</p>
         <strong>{formatMoney(result.projected_monthly_income)}</strong>
-        <span>Твоя цель {formatMoney(answers.target)} в месяц</span>
+        <span>
+          Твоя цель {formatMoney(answers.target)} в месяц. С каждой выплатой капитал уменьшается.
+        </span>
       </div>
       <dl className="result-metrics">
         <div>
@@ -33,26 +44,39 @@ export function Result({ answers, result }: { answers: Answers; result: Onboardi
           <dd>{required === null ? 'Нет времени на взносы' : formatMoney(required)}</dd>
         </div>
       </dl>
-      {result.capital_shortfall === '0.00' ? (
-        <p className="result-note">Накоплений и выбранного взноса хватает для цели.</p>
+      {!hasShortfall ? (
+        <p className="result-note result-note-covered">
+          Накоплений и выбранного взноса хватает для цели.
+        </p>
       ) : (
         <p className="result-note">
-          До цели не хватает {formatMoney(result.capital_shortfall)} капитала.{' '}
-          {beyondBudget
-            ? `По твоему бюджету на взнос есть ${formatMoney(result.monthly_budget)} в месяц. Попробуй сдвинуть начало выплат или изменить цель.`
-            : required === null
-              ? 'Если сдвинуть начало выплат, появится время накопить.'
-              : 'Можно изменить взнос, сумму цели или срок.'}
+          <strong>К началу выплат не хватает {formatMoney(result.capital_shortfall)}.</strong>{' '}
+          {adjustment}
         </p>
       )}
       <details className="calculation-note">
         <summary>Как это рассчитано</summary>
-        <p>
-          К стартовым накоплениям прибавляем взнос за каждый месяц до начала выплат. Делим капитал
-          на срок выплат и округляем ежемесячную сумму вниз до копейки. Расчёт ведётся в рублях без
-          доходности, инфляции, налогов и страховой пенсии.
-        </p>
+        <dl className="result-formulas">
+          <div>
+            <dt>Что накопится</dt>
+            <dd>
+              {formatMoney(answers.savings)} + {formatMoney(answers.contribution)} ×{' '}
+              {result.months_to_payout} мес. = {formatMoney(result.projected_capital)}
+            </dd>
+          </div>
+          <div>
+            <dt>Сколько нужно для цели</dt>
+            <dd>
+              {formatMoney(answers.target)} × {answers.duration} мес. ={' '}
+              {formatMoney(result.required_capital)}
+            </dd>
+          </div>
+        </dl>
+        <p>Делим накопленный капитал на число выплат. Сумму выплаты округляем вниз до копейки.</p>
       </details>
+      <p className="plan-assumptions">
+        Ориентир при доходности 0%, без учёта инфляции, налогов на инвестиции, вычетов и выплат СФР.
+      </p>
     </>
   );
 }

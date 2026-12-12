@@ -70,9 +70,10 @@ export function SaveGoalPanel({
           }}
         >
           <label>
-            Ограничения риска (если есть)
+            Пожелания к будущему плану (необязательно)
             <textarea
               maxLength={1000}
+              placeholder="Например, хочу иметь доступ к части денег в любой момент"
               value={riskNotes}
               disabled={draft !== null || busy}
               onChange={(event) => {
@@ -81,7 +82,7 @@ export function SaveGoalPanel({
             />
           </label>
           <p className="muted">
-            В аккаунте сохраняются параметры цели. Бюджет и расчёт не сохраняются.
+            В «Моих целях» будут сумма цели, стартовые накопления, взнос и сроки.
           </p>
           <Feedback error={error} />
           <button disabled={busy}>

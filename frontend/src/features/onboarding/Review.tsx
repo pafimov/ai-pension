@@ -9,9 +9,9 @@ export function Review({
   onEdit: (question: Question) => void;
 }) {
   const summary: [Question, string, string][] = [
+    ['target', 'Желаемая доплата из накоплений', formatMoney(answers.target)],
     ['income', 'Доход после налогов', formatMoney(answers.income)],
     ['expenses', 'Расходы в месяц', formatMoney(answers.expenses)],
-    ['target', 'Желаемый доход из накоплений', formatMoney(answers.target)],
     ['contribution', 'Взнос в месяц', formatMoney(answers.contribution)],
     ['savings', 'Стартовые накопления', formatMoney(answers.savings)],
     ['start', 'Начало выплат', formatMonth(answers.start)],
@@ -41,8 +41,8 @@ export function Review({
         ))}
       </dl>
       <p className="calculation-note">
-        Расчёт учитывает только твои накопления и взносы. Они не растут от процентов, а к концу
-        срока выплат капитал расходуется полностью.
+        Мы распределим твои накопления на весь срок выплат. Расчёт ведётся с нулевой доходностью,
+        без инфляции, выплат СФР и налоговых льгот.
       </p>
     </>
   );

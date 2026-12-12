@@ -11,26 +11,14 @@ import {
   questions,
 } from './answers';
 import type { Answers, Question } from './answers';
-import { IntroStory } from './IntroStories';
-import type { Story } from './IntroStories';
+import { IncomeSources } from './IncomeSources';
 import { QuestionFields } from './QuestionFields';
 import { Review } from './Review';
 import { Result } from './Result';
 import { SaveGoalPanel } from './SaveGoalPanel';
 
-type Step = Story | Question | 'review' | 'result';
-const storyTitles = {
-  quiz: 'Сколько в среднем платит Соцфонд?',
-  sources: 'У пенсии может быть два источника',
-  morning: 'Понедельник, десять утра',
-};
-
-const stories: Story[] = ['quiz', 'sources', 'morning'];
-const flow: Step[] = [...stories, ...questionOrder, 'review', 'result'];
-
-function isStory(step: Step): step is Story {
-  return step === 'quiz' || step === 'sources' || step === 'morning';
-}
+type Step = Question | 'intro' | 'review' | 'result';
+const flow: Step[] = ['intro', ...questionOrder, 'review', 'result'];
 
 function budgetError(value: string, budget: string) {
   const contribution = decimalAmount(value);
@@ -65,9 +53,10 @@ function validate(step: Question, answers: Answers, budget: string) {
 }
 
 function heading(step: Step) {
+  if (step === 'intro') return 'Из чего складывается доход';
   if (step === 'review') return 'Проверь свой план';
-  if (step === 'result') return 'Твой пенсионный план';
-  return isStory(step) ? storyTitles[step] : questions[step].title;
+  if (step === 'result') return 'Твой план личных выплат';
+  return questions[step].title;
 }
 
 export function Onboarding({
@@ -76,15 +65,16 @@ export function Onboarding({
   onLogin,
   onExit,
   onAccount,
+  onGuide,
 }: {
   active: boolean;
   session: Session | null;
   onLogin: (session: Session) => void;
   onExit: () => void;
   onAccount: () => void;
+  onGuide: () => void;
 }) {
-  const [step, setStep] = useState<Step>('quiz');
-  const [answer, setAnswer] = useState('');
+  const [step, setStep] = useState<Step>('intro');
   const [answers, setAnswers] = useState(emptyAnswers);
   const [editing, setEditing] = useState<{ answers: Answers; budget: string } | null>(null);
   const [budget, setBudget] = useState('0.00');
@@ -101,11 +91,9 @@ export function Onboarding({
     }
   }, [active, step]);
 
-  const story = isStory(step);
-  const question = !story && step !== 'review' && step !== 'result';
+  const question = step !== 'intro' && step !== 'review' && step !== 'result';
   const position = flow.indexOf(step);
-  const progress = story ? position + 1 : position - stories.length + 1;
-  const total = story ? stories.length : questionOrder.length + 1;
+  const total = questionOrder.length + 1;
   const fieldError =
     step === 'contribution' ? budgetError(answers.contribution, budget) || error : error;
 
@@ -142,8 +130,8 @@ export function Onboarding({
     if (busy) return;
 
     const following = flow[position + 1];
-    if (story) {
-      if (following && (step !== 'quiz' || answer)) go(following);
+    if (step === 'intro') {
+      if (following) go(following);
       return;
     }
     const errorMessage = question ? validate(step, answers, budget) : '';
@@ -220,11 +208,11 @@ export function Onboarding({
 
   return (
     <section className="journey" aria-labelledby="journey-title">
-      {step !== 'result' && (
+      {step !== 'intro' && step !== 'result' && (
         <div className="journey-progress">
-          <span>{story ? 'Знакомство' : 'Твой план'}</span>
-          <span>{`${String(progress)} из ${String(total)}`}</span>
-          <progress aria-label={story ? 'Знакомство' : 'Твой план'} value={progress} max={total} />
+          <span>Твой план</span>
+          <span>{`${String(position)} из ${String(total)}`}</span>
+          <progress aria-label="Твой план" value={position} max={total} />
         </div>
       )}
       <div className="card journey-card">
@@ -235,14 +223,28 @@ export function Onboarding({
           <>
             <Result answers={answers} result={result} />
             {!saveOpen && (
-              <div className="step-actions">
-                <button type="button" className="secondary" onClick={goBack}>
-                  Изменить параметры
-                </button>
-                <button type="button" onClick={openSave}>
-                  Сохранить цель
-                </button>
-              </div>
+              <>
+                <div className="step-actions">
+                  <button type="button" className="secondary" onClick={goBack}>
+                    Изменить параметры
+                  </button>
+                  <button type="button" className="secondary" onClick={openSave}>
+                    Сохранить цель
+                  </button>
+                </div>
+                <div className="result-next">
+                  <div>
+                    <h2>Где копить и когда можно забрать деньги</h2>
+                    <p>
+                      Посмотри, с чего берут налог, какие вычеты даёт ИИС-3 и как его срок связан с
+                      твоим планом.
+                    </p>
+                  </div>
+                  <button type="button" onClick={onGuide}>
+                    Налоги и ИИС-3
+                  </button>
+                </div>
+              </>
             )}
             <SaveGoalPanel
               open={saveOpen}
@@ -270,7 +272,7 @@ export function Onboarding({
           >
             <fieldset className="step-fields" disabled={busy}>
               <legend className="visually-hidden">{heading(step)}</legend>
-              {story && <IntroStory step={step} choice={answer} onChoice={setAnswer} />}
+              {step === 'intro' && <IncomeSources />}
               {question && (
                 <QuestionFields
                   step={step}
@@ -291,14 +293,14 @@ export function Onboarding({
               <button type="button" className="secondary" onClick={goBack} disabled={busy}>
                 <span aria-hidden="true">←</span> Назад
               </button>
-              <button type="submit" disabled={busy || (step === 'quiz' && !answer)}>
+              <button type="submit" disabled={busy}>
                 {busy
                   ? step === 'review'
                     ? 'Считаем'
                     : 'Проверяем'
                   : step === 'review'
                     ? 'Подтвердить и рассчитать'
-                    : step === 'morning'
+                    : step === 'intro'
                       ? 'Начать расчёт'
                       : 'Дальше'}
               </button>

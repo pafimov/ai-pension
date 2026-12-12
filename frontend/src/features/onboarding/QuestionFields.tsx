@@ -107,6 +107,28 @@ export function QuestionFields({
           )}
         </div>
       )}
+      {step === 'duration' && (
+        <div className="quick-answers" role="group" aria-label="Выбрать срок выплат в годах">
+          {(
+            [
+              ['10 лет', '120'],
+              ['20 лет', '240'],
+              ['30 лет', '360'],
+            ] as const
+          ).map(([label, months]) => (
+            <button
+              type="button"
+              className="secondary"
+              key={months}
+              onClick={() => {
+                onChange(step, months);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
     </>
   );
 }

@@ -1,0 +1,111 @@
+.savings-guide {
+  width: min(100%, 55rem);
+  margin-inline: auto;
+  display: grid;
+  gap: clamp(0.9rem, 3vw, 1.6rem);
+  overflow-wrap: anywhere;
+}
+
+.savings-guide-header,
+.savings-guide-section {
+  padding: clamp(1.15rem, 4vw, 2.45rem);
+  border: 1px solid var(--border);
+  border-radius: clamp(1.2rem, 3vw, 1.7rem);
+}
+
+.savings-guide-header {
+  background: var(--soft);
+}
+
+.savings-guide-header h1 {
+  font-size: clamp(2.15rem, 6vw, 4.2rem);
+  font-weight: 750;
+  letter-spacing: -0.055em;
+}
+
+.savings-guide-header > p {
+  margin-top: 0.75rem;
+  max-width: 62ch;
+}
+
+.savings-guide-header .savings-guide-note {
+  margin-top: 1.15rem;
+  padding-inline-start: 0.9rem;
+  border-inline-start: 3px solid var(--accent);
+}
+
+.savings-guide-section {
+  display: grid;
+  gap: 0.9rem;
+  background: #fff;
+}
+
+.savings-guide-section h2 {
+  font-size: clamp(1.35rem, 4vw, 2rem);
+  letter-spacing: -0.035em;
+}
+
+.savings-guide-section h3 {
+  font-size: 1.06rem;
+}
+
+.savings-guide-section a {
+  color: var(--accent-dark);
+  text-underline-offset: 0.15em;
+}
+
+.savings-guide-benefits,
+.savings-guide-terms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.savings-guide-benefits > div,
+.savings-guide-example,
+.savings-guide-terms > div {
+  min-width: 0;
+  padding: 0.95rem 1rem;
+  border-radius: 0.9rem;
+  background: var(--soft);
+}
+
+.savings-guide-benefits h3 + p,
+.savings-guide-example > p {
+  margin-top: 0.45rem;
+}
+
+.savings-guide-example strong,
+.savings-guide-terms dd {
+  color: var(--accent-dark);
+  font-size: 1.35rem;
+  font-weight: 730;
+}
+
+.savings-guide-terms {
+  margin: 0;
+}
+
+.savings-guide-terms dd {
+  margin: 0;
+}
+
+.savings-guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+
+@media (max-width: 560px) {
+  .savings-guide-benefits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .savings-guide-actions > button {
+    width: 100%;
+  }
+}
