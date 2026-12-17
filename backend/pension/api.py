@@ -1,5 +1,7 @@
+from functools import wraps
 from uuid import UUID
 
+from django.core.exceptions import RequestDataTooBig
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -28,6 +30,33 @@ api = NinjaAPI(
     title="Personal Pension API", version="0.1.0", auth=django_auth, docs_url=None, openapi_url=None
 )
 
+CONFIRMATION_REQUEST_ERRORS = {
+    400: "Не удалось прочитать JSON запроса.",
+    401: "Войдите, чтобы подтвердить цель.",
+    403: "Сессия устарела. Обновите страницу и повторите действие.",
+    404: "Цель не найдена.",
+    422: "Проверьте UUID цели и передайте только confirmed: true.",
+}
+
+
+def format_confirmation_errors(view):
+    @wraps(view)
+    def wrapped(request, **kwargs):
+        try:
+            response = view(request, **kwargs)
+        except RequestDataTooBig:
+            return api.create_response(
+                request, {"message": CONFIRMATION_REQUEST_ERRORS[400]}, status=400
+            )
+
+        message = CONFIRMATION_REQUEST_ERRORS.get(response.status_code)
+        if message is not None:
+            response.content = Error(message=message).model_dump_json()
+            response.headers.pop("Content-Length", None)
+        return response
+
+    return wrapped
+
 
 @api.get("goals", response=GoalPage, operation_id="listGoals")
 def list_goals(request, offset: int = Query(0, ge=0, le=100_000)):
@@ -43,9 +72,24 @@ def create_goal(request, payload: GoalInput):
 
 @api.post(
     "goals/{goal_id}/confirm",
-    response={200: GoalOutput, 409: Error},
+    response={
+        200: GoalOutput,
+        400: Error,
+        401: Error,
+        403: Error,
+        404: Error,
+        409: Error,
+        422: Error,
+    },
     operation_id="confirmGoal",
+    openapi_extra={
+        "parameters": [
+            {"in": "header", "name": "X-CSRFToken", "required": True, "schema": {"type": "string"}},
+            {"in": "cookie", "name": "csrftoken", "required": True, "schema": {"type": "string"}},
+        ]
+    },
 )
+@decorate_view(format_confirmation_errors)
 @transaction.atomic
 def confirm_goal(request, goal_id: UUID, payload: Confirmation):
     goal = get_object_or_404(Goal.objects.select_for_update(), id=goal_id, owner=request.user)
