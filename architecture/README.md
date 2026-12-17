@@ -8,7 +8,7 @@
 | --- | --- |
 | Название проекта | Личная пенсия |
 | Команда | Павел Ефимов |
-| Репозиторий | [pafimov/ai-pension](https://github.com/pafimov/ai-pension), [версия для проверки](https://github.com/pafimov/ai-pension/tree/feat/architecture-worksheet) |
+| Репозиторий | [pafimov/ai-pension](https://github.com/pafimov/ai-pension), [версия для проверки](https://github.com/pafimov/ai-pension/blob/main/architecture/README.md) |
 | Дата сдачи | 17.12.2026 |
 
 ## 1. Состав работы
@@ -395,7 +395,7 @@ components:
 - [x] Все идентификаторы сценариев, ограничений и трёх ADR используются последовательно.
 - [x] Сценарий, API, модель данных и ADR связаны в матрице.
 - [x] Баллы и доказательства заполнены по всем 20 критериям.
-- [ ] Проверяющему открыт доступ к версии для проверки в GitHub.
+- [x] Проверяющему открыт доступ к версии для проверки в GitHub.
 
 | Поле | Ответ |
 | --- | --- |
