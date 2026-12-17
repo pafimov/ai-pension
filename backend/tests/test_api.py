@@ -109,9 +109,44 @@ def test_no_cross_user_read_or_confirmation(client):
     other = User.objects.create_user(username="other")
     goal = Goal.objects.create(owner=other, **payload())
     assert client.get("/api/v1/goals").json()["items"] == []
-    assert post(client, f"/api/v1/goals/{goal.id}/confirm", {"confirmed": True}).status_code == 404
+    response = post(client, f"/api/v1/goals/{goal.id}/confirm", {"confirmed": True})
+    assert response.status_code == 404
+    assert response.json() == {"message": "Цель не найдена."}
     goal.refresh_from_db()
     assert goal.confirmed_at is None
+
+
+def test_confirmation_session_and_csrf_errors_use_the_same_format(client, user):
+    goal = Goal.objects.create(owner=user, **payload())
+    url = f"/api/v1/goals/{goal.id}/confirm"
+    anonymous = Client(enforce_csrf_checks=True)
+    anonymous.get("/api/auth/session")
+    unauthenticated = post(anonymous, url, {"confirmed": True})
+    assert unauthenticated.status_code == 401
+    assert unauthenticated.json() == {"message": "Войдите, чтобы подтвердить цель."}
+
+    forbidden = client.post(url, {"confirmed": True}, content_type="application/json")
+    assert forbidden.status_code == 403
+    assert forbidden.json() == {
+        "message": "Сессия устарела. Обновите страницу и повторите действие."
+    }
+    goal.refresh_from_db()
+    assert goal.confirmed_at is None
+
+
+@pytest.mark.parametrize("body", ['{"confirmed":', " " * 65_537])
+def test_confirmation_unreadable_body_error(client, body):
+    url = "/api/v1/goals/458c033e-b792-45d0-aaf3-23916e814d96/confirm"
+    response = post(client, url, body)
+    assert response.status_code == 400
+    assert response.json() == {"message": "Не удалось прочитать JSON запроса."}
+    assert response["Cache-Control"] == "no-store, private"
+
+
+def test_confirmation_invalid_id_error(client):
+    response = post(client, "/api/v1/goals/incorrect-id/confirm", {"confirmed": True})
+    assert response.status_code == 422
+    assert response.json() == {"message": "Проверьте UUID цели и передайте только confirmed: true."}
 
 
 @pytest.mark.parametrize(
@@ -142,13 +177,15 @@ def test_input_validation(client, changes):
 @pytest.mark.parametrize("confirmation", [False, 1, "true"])
 def test_confirmation_must_be_explicit_and_not_expired(client, user, confirmation):
     goal = Goal.objects.create(owner=user, **payload())
-    assert (
-        post(client, f"/api/v1/goals/{goal.id}/confirm", {"confirmed": confirmation}).status_code
-        == 422
-    )
+    url = f"/api/v1/goals/{goal.id}/confirm"
+    invalid = post(client, url, {"confirmed": confirmation})
+    assert invalid.status_code == 422
+    assert invalid.json() == {"message": "Проверьте UUID цели и передайте только confirmed: true."}
     goal.payout_start = timezone.now().date().replace(day=1) - timedelta(days=1)
     goal.save()
-    assert post(client, f"/api/v1/goals/{goal.id}/confirm", {"confirmed": True}).status_code == 409
+    expired = post(client, url, {"confirmed": True})
+    assert expired.status_code == 409
+    assert expired.json() == {"message": "Дата цели устарела. Создайте новый черновик."}
 
 
 def test_logout_revokes_session(client):

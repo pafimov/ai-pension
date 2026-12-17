@@ -39,6 +39,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/onboarding/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Onboarding Budget */
+        post: operations["onboardingBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Onboarding Preview */
+        post: operations["onboardingPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -118,6 +152,79 @@ export interface components {
              */
             confirmed: true;
         };
+        /** OnboardingBudget */
+        OnboardingBudget: {
+            /** Monthly Budget */
+            monthly_budget: string;
+        };
+        /** RequestValidationError */
+        RequestValidationError: {
+            /** Detail */
+            detail: components["schemas"]["ValidationIssue"][];
+        };
+        /** ValidationIssue */
+        ValidationIssue: {
+            /** Loc */
+            loc: (string | number)[];
+            /** Msg */
+            msg: string;
+            /** Type */
+            type: string;
+        };
+        /** OnboardingBudgetInput */
+        OnboardingBudgetInput: {
+            /** Take Home Income */
+            take_home_income: string;
+            /** Monthly Expenses */
+            monthly_expenses: string;
+        };
+        /** OnboardingPreview */
+        OnboardingPreview: {
+            /** Monthly Budget */
+            monthly_budget: string;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Months To Payout */
+            months_to_payout: number;
+            /** Projected Capital */
+            projected_capital: string;
+            /** Projected Monthly Income */
+            projected_monthly_income: string;
+            /** Required Capital */
+            required_capital: string;
+            /** Required Monthly Contribution */
+            required_monthly_contribution: string | null;
+            /** Capital Shortfall */
+            capital_shortfall: string;
+        };
+        /** OnboardingPreviewInput */
+        OnboardingPreviewInput: {
+            /** Take Home Income */
+            take_home_income: string;
+            /** Monthly Expenses */
+            monthly_expenses: string;
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
+            /** Monthly Income */
+            monthly_income: string;
+            /**
+             * Payout Start
+             * Format: date
+             */
+            payout_start: string;
+            /** Payout Months */
+            payout_months: number;
+            /** Initial Capital */
+            initial_capital: string;
+            /** Monthly Contribution */
+            monthly_contribution: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -176,11 +283,15 @@ export interface operations {
     confirmGoal: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "X-CSRFToken": string;
+            };
             path: {
                 goal_id: string;
             };
-            cookie?: never;
+            cookie: {
+                csrftoken: string;
+            };
         };
         requestBody: {
             content: {
@@ -197,6 +308,42 @@ export interface operations {
                     "application/json": components["schemas"]["GoalOutput"];
                 };
             };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Conflict */
             409: {
                 headers: {
@@ -204,6 +351,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    onboardingBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingBudgetInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingBudget"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestValidationError"];
+                };
+            };
+        };
+    };
+    onboardingPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingPreviewInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingPreview"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestValidationError"];
                 };
             };
         };

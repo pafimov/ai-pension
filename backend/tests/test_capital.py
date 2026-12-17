@@ -72,6 +72,11 @@ def test_negative_valid_rate_and_repeatability():
     assert result == plan("1500", "1000", "100", 2, "-0.01")
 
 
+def test_unrepresentable_capital_reports_a_validation_error():
+    with pytest.raises(ValueError, match="Capital result exceeds"):
+        plan(initial="10000", contribution="1000", months=1200, rate="0.10")
+
+
 def test_reserve_zero_when_each_prefix_is_covered():
     assert required_reserve(D("10"), (D("20"), D("0"))) == D("0")
 

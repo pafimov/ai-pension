@@ -1,155 +1,157 @@
 import { useEffect, useState } from 'react';
-import { api } from '../shared/api/client';
-import type { Goal, Session } from '../shared/api/client';
-import { Feedback } from '../shared/ui/Feedback';
 import { Login } from '../features/auth/Login';
-import { GoalForm } from '../features/goals/GoalForm';
-import { GoalList } from '../features/goals/GoalList';
+import { Account } from '../features/goals/Account';
+import { Landing } from '../features/onboarding/Landing';
+import { Onboarding } from '../features/onboarding/Onboarding';
+import { SavingsGuide } from '../features/onboarding/SavingsGuide';
+import { api } from '../shared/api/client';
+import type { Session } from '../shared/api/client';
+
+type Screen = 'home' | 'onboarding' | 'guide' | 'account';
+
+const paths: Record<Screen, string> = {
+  home: '/',
+  onboarding: '/plan',
+  guide: '/guide',
+  account: '/goals',
+};
+
+function currentScreen(): Screen {
+  if (window.location.pathname === paths.onboarding) return 'onboarding';
+  if (window.location.pathname === paths.guide) return 'guide';
+  return window.location.pathname === paths.account ? 'account' : 'home';
+}
+
 export function App() {
+  const [screen, setScreen] = useState(currentScreen);
+  const [hasStarted, setHasStarted] = useState(() => screen === 'onboarding');
   const [session, setSession] = useState<Session | null>(null);
-  const [goals, setGoals] = useState<Goal[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    function restoreScreen() {
+      const current = currentScreen();
+      if (current === 'onboarding') setHasStarted(true);
+      setScreen(current);
+    }
+    window.addEventListener('popstate', restoreScreen);
+    return () => {
+      window.removeEventListener('popstate', restoreScreen);
+    };
+  }, []);
+
   useEffect(() => {
     let active = true;
-    const isActive = () => active;
     void api
       .session()
-      .then(async (value) => {
-        if (!isActive()) return;
-        setSession(value);
-        if (value.user) {
-          const page = await api.goals();
-          if (isActive()) {
-            setGoals(page.items);
-            setHasMore(page.has_more);
-          }
-        }
+      .then((value) => {
+        if (active) setSession((current) => current ?? value);
       })
       .catch(() => {
-        if (isActive()) setError('Не удалось подключиться. Проверьте сервис и обновите страницу.');
-      })
-      .finally(() => {
-        if (isActive()) setLoading(false);
+        if (active) setSession((current) => current ?? { user: null });
       });
     return () => {
       active = false;
     };
   }, []);
-  async function loggedIn(value: Session) {
+
+  function navigate(next: Screen) {
+    if (paths[next] !== window.location.pathname) window.history.pushState(null, '', paths[next]);
+    setScreen(next);
+    if (next !== 'onboarding') {
+      window.scrollTo(0, 0);
+      window.requestAnimationFrame(() =>
+        document.getElementById('main')?.focus({ preventScroll: true }),
+      );
+    }
+  }
+
+  function start() {
+    setHasStarted(true);
+    navigate('onboarding');
+  }
+
+  function logout(value: Session) {
     setSession(value);
-    setError('');
-    try {
-      const page = await api.goals();
-      setGoals(page.items);
-      setHasMore(page.has_more);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось загрузить цели');
-    }
+    setHasStarted(false);
   }
-  async function logout() {
-    setBusy(true);
-    setError('');
-    try {
-      setSession(await api.logout());
-      setGoals([]);
-      setHasMore(false);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось выйти');
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function loadMore() {
-    setBusy(true);
-    setError('');
-    try {
-      const page = await api.goals(goals.length);
-      setGoals((old) => [...old, ...page.items]);
-      setHasMore(page.has_more);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось загрузить цели');
-    } finally {
-      setBusy(false);
-    }
-  }
+
   return (
     <>
       <a className="skip" href="#main">
         К содержимому
       </a>
       <header className="site-header">
-        <a className="brand" href="/">
-          Личная пенсия<span>Старт проекта</span>
+        <a
+          className="brand"
+          href="/"
+          onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            navigate('home');
+          }}
+        >
+          <span className="brand-mark" aria-hidden="true" />
+          Личная пенсия
         </a>
-        {session?.user && (
-          <div className="account">
-            <span>{session.user.username}</span>
-            <button
-              className="secondary"
-              disabled={busy}
-              onClick={() => {
-                void logout();
-              }}
-            >
-              Выйти
-            </button>
-          </div>
-        )}
+        <nav aria-label="Основная навигация">
+          {screen === 'home' && (
+            <a className="nav-link" href="#guide-title">
+              Как это работает
+            </a>
+          )}
+          <button
+            type="button"
+            className="secondary account-link"
+            onClick={() => {
+              navigate(screen === 'account' ? 'home' : 'account');
+            }}
+          >
+            {screen === 'account' ? 'На главную' : 'Мои цели'}
+          </button>
+        </nav>
       </header>
-      <main id="main">
-        <div className="intro">
-          <p className="eyebrow">От идеи — к понятному плану</p>
-          <h1>
-            Будущее начинается
-            <br />с вашей цели.
-          </h1>
-          <p>Задайте желаемый доход и параметры накоплений.</p>
-        </div>
-        <aside className="notice">
-          Это стартовый шаблон. Доступны вход и сохранение целей. Портфели, календарь и ИИ ещё
-          предстоит реализовать; финансовый прогноз здесь не формируется.
-        </aside>
-        <Feedback error={error} />
-        {loading ? (
-          <p role="status">Загружаем рабочее пространство…</p>
-        ) : session?.user ? (
-          <>
-            <div className="workspace">
-              <GoalForm
-                onSaved={(goal) => {
-                  setGoals((old) => [goal, ...old]);
-                }}
-              />
-              <GoalList
-                goals={goals}
-                onConfirmed={(goal) => {
-                  setGoals((old) => old.map((item) => (item.id === goal.id ? goal : item)));
-                }}
-              />
-            </div>
-            {hasMore && (
-              <button
-                disabled={busy}
-                onClick={() => {
-                  void loadMore();
-                }}
-              >
-                Показать ещё
-              </button>
-            )}
-          </>
-        ) : session ? (
-          <Login
-            onLogin={(value) => {
-              void loggedIn(value);
+      <main id="main" tabIndex={-1}>
+        {screen === 'home' && (
+          <Landing
+            onStart={start}
+            hasStarted={hasStarted}
+            onGuide={() => {
+              navigate('guide');
             }}
           />
-        ) : null}
+        )}
+        {hasStarted && (
+          <div hidden={screen !== 'onboarding'}>
+            <Onboarding
+              active={screen === 'onboarding'}
+              session={session}
+              onLogin={setSession}
+              onExit={() => {
+                navigate('home');
+              }}
+              onAccount={() => {
+                navigate('account');
+              }}
+              onGuide={() => {
+                navigate('guide');
+              }}
+            />
+          </div>
+        )}
+        {screen === 'guide' && <SavingsGuide hasStarted={hasStarted} onPlan={start} />}
+        {screen === 'account' &&
+          (session?.user ? (
+            <Account key={session.user.username} user={session.user.username} onLogout={logout} />
+          ) : session ? (
+            <section className="account-sign-in">
+              <h1>Мои цели</h1>
+              <Login onLogin={setSession} />
+            </section>
+          ) : (
+            <p role="status">Проверяем вход</p>
+          ))}
       </main>
-      <footer>Личная пенсия · Пространство для вашей цели</footer>
+      <footer>Личная пенсия</footer>
     </>
   );
 }

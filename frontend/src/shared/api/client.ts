@@ -2,6 +2,10 @@ import type { components } from './schema';
 export type Goal = components['schemas']['GoalOutput'];
 export type GoalInput = components['schemas']['GoalInput'];
 export type GoalPage = components['schemas']['GoalPage'];
+type OnboardingBudgetInput = components['schemas']['OnboardingBudgetInput'];
+type OnboardingBudget = components['schemas']['OnboardingBudget'];
+type OnboardingPreviewInput = components['schemas']['OnboardingPreviewInput'];
+export type OnboardingPreview = components['schemas']['OnboardingPreview'];
 export interface Session {
   user: { username: string } | null;
 }
@@ -33,6 +37,10 @@ export async function request<T>(path: string, body?: unknown): Promise<T> {
   }
   return (await response.json()) as T;
 }
+async function onboardingRequest<T>(action: 'budget' | 'preview', body: unknown) {
+  if (!csrfToken()) await api.session();
+  return request<T>(`/api/v1/onboarding/${action}`, body);
+}
 export const api = {
   session: () => request<Session>('/api/auth/session'),
   login: (username: string, password: string) =>
@@ -41,4 +49,7 @@ export const api = {
   goals: (offset = 0) => request<GoalPage>(`/api/v1/goals?offset=${String(offset)}`),
   saveGoal: (goal: GoalInput) => request<Goal>('/api/v1/goals', goal),
   confirm: (id: string) => request<Goal>(`/api/v1/goals/${id}/confirm`, { confirmed: true }),
+  budget: (input: OnboardingBudgetInput) => onboardingRequest<OnboardingBudget>('budget', input),
+  preview: (input: OnboardingPreviewInput) =>
+    onboardingRequest<OnboardingPreview>('preview', input),
 };

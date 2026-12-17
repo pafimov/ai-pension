@@ -6,7 +6,7 @@ round minimum equal end-of-month contribution UP to kopeck. See ADR-002.
 """
 
 from dataclasses import dataclass
-from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, localcontext
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Context, Decimal, DecimalException, localcontext
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0")
@@ -26,14 +26,23 @@ def _nonnegative(*values: Decimal) -> None:
         raise ValueError("Amounts must be finite and nonnegative")
 
 
+def validate_cent_amount(name: str, amount: Decimal) -> None:
+    _, digits, exponent = amount.as_tuple()
+    if (
+        not isinstance(exponent, int)
+        or amount < ZERO
+        or (exponent < -2 and any(digits[exponent + 2 :]))
+    ):
+        raise ValueError(f"{name} must be finite, nonnegative and expressed to kopecks")
+
+
 def required_reserve(target: Decimal, net_coupons: tuple[Decimal, ...]) -> Decimal:
     """FR-2.1: maximum positive prefix deficit; principal is deliberately absent."""
     _nonnegative(target, *net_coupons)
     if target == ZERO or not net_coupons:
         raise ValueError("A positive target and a nonempty horizon are required")
     deficit, reserve = ZERO, ZERO
-    with localcontext() as ctx:
-        ctx.prec = 50
+    with localcontext(Context(prec=50)):
         for coupon in net_coupons:
             deficit += target - coupon
             reserve = max(reserve, deficit)
@@ -53,20 +62,22 @@ def capital_plan(
         raise ValueError("Monthly rate must be finite and greater than -1")
     if isinstance(months, bool) or not isinstance(months, int) or not 0 <= months <= 1200:
         raise ValueError("Months must be an integer in [0, 1200]")
-    with localcontext() as ctx:
-        ctx.prec = 50
-        factor = (ONE + monthly_rate) ** months
-        annuity = sum(((ONE + monthly_rate) ** i for i in range(months)), ZERO)
-        available = initial * factor + contribution * annuity
-        minimum = (
-            None
-            if months == 0
-            else (max(ZERO, (required - initial * factor) / annuity)).quantize(
-                CENT, rounding=ROUND_CEILING
+    with localcontext(Context(prec=50)):
+        try:
+            factor = (ONE + monthly_rate) ** months
+            annuity = sum(((ONE + monthly_rate) ** i for i in range(months)), ZERO)
+            available = initial * factor + contribution * annuity
+            minimum = (
+                None
+                if months == 0
+                else (max(ZERO, (required - initial * factor) / annuity)).quantize(
+                    CENT, rounding=ROUND_CEILING
+                )
             )
-        )
-        return CapitalResult(
-            available.quantize(CENT, rounding=ROUND_HALF_UP),
-            max(ZERO, required - available).quantize(CENT, rounding=ROUND_HALF_UP),
-            minimum,
-        )
+            return CapitalResult(
+                available.quantize(CENT, rounding=ROUND_HALF_UP),
+                max(ZERO, required - available).quantize(CENT, rounding=ROUND_HALF_UP),
+                minimum,
+            )
+        except DecimalException as error:
+            raise ValueError("Capital result exceeds the supported Decimal range") from error

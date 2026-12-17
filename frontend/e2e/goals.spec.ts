@@ -8,6 +8,7 @@ test('login, persist goal, confirm and reload on desktop and mobile', async ({ p
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
+  await page.getByRole('button', { name: 'Мои цели', exact: true }).click();
   await page.getByLabel('Имя пользователя').fill(username);
   await page.getByLabel('Пароль', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
