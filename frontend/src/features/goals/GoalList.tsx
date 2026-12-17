@@ -1,65 +1,95 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../shared/api/client';
 import type { Goal } from '../../shared/api/client';
+import { formatMoney, formatMonth } from '../../shared/ui/amounts';
 import { Feedback } from '../../shared/ui/Feedback';
 export function GoalList({
+  user,
   goals,
   onConfirmed,
 }: {
+  user: string;
   goals: Goal[];
   onConfirmed: (goal: Goal) => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ id: string; message: string } | null>(null);
+  const [confirmed, setConfirmed] = useState<string | null>(null);
+  const confirming = useRef(false);
+
+  useEffect(() => {
+    if (confirmed) document.getElementById(`goal-${confirmed}`)?.focus();
+  }, [confirmed]);
+
   async function confirm(id: string) {
+    if (confirming.current) return;
+    confirming.current = true;
     setBusy(id);
-    setError('');
+    setError(null);
     try {
-      onConfirmed(await api.confirm(id));
+      onConfirmed(await api.confirm(id, user));
+      setConfirmed(id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось подтвердить');
+      setError({
+        id,
+        message: cause instanceof Error ? cause.message : 'Не удалось подтвердить цель.',
+      });
     } finally {
+      confirming.current = false;
       setBusy(null);
     }
   }
   return (
     <section className="card" aria-labelledby="saved-title">
-      <p className="eyebrow">Шаг 2 · Проверка</p>
-      <h2 id="saved-title">Сохранённые цели</h2>
-      <Feedback error={error} />
+      <h2 id="saved-title" tabIndex={-1}>
+        Сохранённые цели
+      </h2>
       {goals.length === 0 ? (
-        <p className="empty">Здесь появится ваша первая цель. Данные сохраняются на сервере.</p>
+        <p className="empty">У вас пока нет сохранённых целей. Начните с кнопки «Добавить цель».</p>
       ) : (
         <ul className="goals">
           {goals.map((goal) => (
             <li key={goal.id}>
               <div className="goal-heading">
-                <h3>{goal.monthly_income} ₽ / месяц</h3>
-                <span className="badge">{goal.confirmed_at ? 'Подтверждено' : 'Черновик'}</span>
+                <h3
+                  id={`goal-${goal.id}`}
+                  tabIndex={-1}
+                  aria-describedby={`goal-status-${goal.id}`}
+                >
+                  {formatMoney(goal.monthly_income)} в месяц
+                </h3>
+                <span id={`goal-status-${goal.id}`} className="badge">
+                  {goal.confirmed_at ? 'Подтверждено' : 'Черновик'}
+                </span>
               </div>
               <dl>
                 <div>
-                  <dt>Основа</dt>
-                  <dd>{goal.money_basis === 'today' ? 'Сегодняшние рубли' : 'Будущие рубли'}</dd>
-                </div>
-                <div>
-                  <dt>Старт / срок</dt>
+                  <dt>В каких рублях</dt>
                   <dd>
-                    {goal.payout_start.slice(0, 7)} / {goal.payout_months} мес.
+                    {goal.money_basis === 'today'
+                      ? 'В сегодняшних рублях'
+                      : 'В рублях на дату выплат'}
                   </dd>
                 </div>
                 <div>
-                  <dt>Стартовый капитал</dt>
-                  <dd>{goal.initial_capital} ₽</dd>
+                  <dt>Начало и срок выплат</dt>
+                  <dd>
+                    {formatMonth(goal.payout_start.slice(0, 7))} · {goal.payout_months} мес.
+                  </dd>
                 </div>
                 <div>
-                  <dt>Доступный взнос</dt>
-                  <dd>{goal.monthly_contribution} ₽ / мес.</dd>
+                  <dt>Было накоплено</dt>
+                  <dd>{formatMoney(goal.initial_capital)}</dd>
+                </div>
+                <div>
+                  <dt>Посильный взнос</dt>
+                  <dd>{formatMoney(goal.monthly_contribution)} в месяц</dd>
                 </div>
               </dl>
               <p className="risk">
-                <strong>Ограничения риска:</strong> {goal.risk_notes}
+                <strong>Пожелания к плану</strong> {goal.risk_notes}
               </p>
+              <Feedback error={error?.id === goal.id ? error.message : ''} />
               {!goal.confirmed_at && (
                 <button
                   className="secondary"
@@ -68,7 +98,7 @@ export function GoalList({
                     void confirm(goal.id);
                   }}
                 >
-                  {busy === goal.id ? 'Подтверждаем…' : 'Параметры верны — подтвердить'}
+                  {busy === goal.id ? 'Подтверждаем цель' : 'Подтвердить параметры'}
                 </button>
               )}
             </li>

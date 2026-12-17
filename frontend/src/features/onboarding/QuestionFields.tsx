@@ -27,7 +27,7 @@ export function QuestionFields({
         )}
       </p>
       {step === 'savings' && (
-        <fieldset className="savings-choice" {...accessibility}>
+        <fieldset className="savings-choice" aria-describedby="step-hint">
           <legend className="visually-hidden">Есть ли накопления?</legend>
           {(
             [
@@ -40,6 +40,7 @@ export function QuestionFields({
                 type="radio"
                 name="has-savings"
                 checked={answers.hasSavings === choice}
+                {...(answers.hasSavings !== 'yes' ? accessibility : {})}
                 onChange={() => {
                   onChange('hasSavings', choice);
                 }}

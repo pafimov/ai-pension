@@ -116,6 +116,25 @@ export interface components {
             /** Has More */
             has_more: boolean;
         };
+        /** Error */
+        Error: {
+            /** Message */
+            message: string;
+        };
+        /** RequestValidationError */
+        RequestValidationError: {
+            /** Detail */
+            detail: components["schemas"]["ValidationIssue"][];
+        };
+        /** ValidationIssue */
+        ValidationIssue: {
+            /** Loc */
+            loc: (string | number)[];
+            /** Msg */
+            msg: string;
+            /** Type */
+            type: string;
+        };
         /** GoalInput */
         GoalInput: {
             /** Monthly Income */
@@ -139,11 +158,6 @@ export interface components {
             /** Risk Notes */
             risk_notes: string;
         };
-        /** Error */
-        Error: {
-            /** Message */
-            message: string;
-        };
         /** Confirmation */
         Confirmation: {
             /**
@@ -156,20 +170,6 @@ export interface components {
         OnboardingBudget: {
             /** Monthly Budget */
             monthly_budget: string;
-        };
-        /** RequestValidationError */
-        RequestValidationError: {
-            /** Detail */
-            detail: components["schemas"]["ValidationIssue"][];
-        };
-        /** ValidationIssue */
-        ValidationIssue: {
-            /** Loc */
-            loc: (string | number)[];
-            /** Msg */
-            msg: string;
-            /** Type */
-            type: string;
         };
         /** OnboardingBudgetInput */
         OnboardingBudgetInput: {
@@ -239,7 +239,9 @@ export interface operations {
             query?: {
                 offset?: number;
             };
-            header?: never;
+            header?: {
+                "X-Expected-Account"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -259,7 +261,10 @@ export interface operations {
     createGoal: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+                "X-Expected-Account"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -278,12 +283,31 @@ export interface operations {
                     "application/json": components["schemas"]["GoalOutput"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestValidationError"];
+                };
+            };
         };
     };
     confirmGoal: {
         parameters: {
             query?: never;
             header: {
+                "X-Expected-Account"?: string | null;
                 "X-CSRFToken": string;
             };
             path: {

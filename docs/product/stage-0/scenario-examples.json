@@ -45,7 +45,7 @@
       "capital_shortfall": "24000.00",
       "basket_cost": "110000.00",
       "opening_reserve": "10000.00",
-      "calendar_conditions": "required_capital_reached",
+      "calendar_basis": "required_capital",
       "base": {
         "covered_months": 2,
         "first_deficit_month": null,

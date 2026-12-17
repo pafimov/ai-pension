@@ -45,22 +45,39 @@ const calendars = {
 
 const screens = [...document.querySelectorAll(".screen")];
 const monthly = document.getElementById("monthly");
-const monthlyError = document.getElementById("monthly-error");
+const choices = [...document.querySelectorAll("[data-amount]")];
 const scenarioOptions = [...document.querySelectorAll("input[name='scenario']")];
+const visit = performance.timeOrigin;
 
 let contribution = "8000";
 let savedContribution = null;
-let editing = false;
-let calendarFrom = "result";
+let view = { visit, name: "home" };
 
 function setText(id, value) {
   document.getElementById(id).textContent = value;
 }
 
 function clearError() {
-  monthlyError.hidden = true;
+  setText("monthly-error", "");
   monthly.removeAttribute("aria-invalid");
   monthly.setAttribute("aria-describedby", "monthly-help");
+}
+
+function contributionKey() {
+  return monthly.value.trim().replace(/₽$/u, "").replace(/\s/gu, "").replace(/[,.]00$/u, "");
+}
+
+function updateInput() {
+  clearError();
+  const amount = contributionKey();
+  for (const button of choices) {
+    button.setAttribute("aria-pressed", String(button.dataset.amount === amount));
+  }
+}
+
+function fillContribution(amount) {
+  monthly.value = examples[amount].contribution.replace(/ ₽$/u, "");
+  updateInput();
 }
 
 function updateAccount() {
@@ -70,14 +87,35 @@ function updateAccount() {
   setText("account-capital", example.capital);
 }
 
-function show(name) {
-  const target = document.getElementById(name);
-  if (name === "account") updateAccount();
-  screens.forEach((screen) => { screen.hidden = screen !== target; });
+function display(nextView) {
+  view = nextView;
+  const target = document.getElementById(view.name);
+  if (view.name === "account") updateAccount();
+  if (view.name === "calendar") {
+    const inAccount = view.from === "account";
+    setText("calendar-context", inAccount ? "Сохранённый план · Учебный расчёт" : "Учебный расчёт");
+    setText("calendar-back", inAccount ? "В кабинет" : "К результату");
+    document.getElementById("save-plan").hidden = inAccount;
+    document.getElementById("save-note").hidden = inAccount;
+    for (const option of scenarioOptions) {
+      option.checked = option.value === view.scenario;
+    }
+    renderCalendar(view.scenario);
+  }
+  for (const screen of screens) {
+    screen.hidden = screen !== target;
+  }
   const title = target.querySelector("h1");
   document.title = title.textContent + " · Личная пенсия";
-  title.focus();
-  window.scrollTo({top: 0, behavior: "instant"});
+  title.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+function show(name) {
+  if (view.name === name) return;
+  const nextView = { visit, name, from: view.name, scenario: "base" };
+  history.pushState(nextView, "");
+  display(nextView);
 }
 
 function renderContribution() {
@@ -101,74 +139,74 @@ function renderCalendar(name) {
   document.getElementById("scenario-status").classList.toggle("stress", name === "missed");
 }
 
-function openCalendar(from) {
-  calendarFrom = from;
-  scenarioOptions[0].checked = true;
-  renderCalendar("base");
-  const inAccount = from === "account";
-  setText("calendar-context", inAccount ? "Сохранённый план · Учебный расчёт" : "Учебный расчёт");
-  setText("calendar-back", inAccount ? "В кабинет" : "К результату");
-  document.getElementById("save-plan").hidden = inAccount;
-  document.getElementById("save-note").hidden = inAccount;
-  show("calendar");
-}
+history.scrollRestoration = "manual";
+history.replaceState(view, "");
+
+window.addEventListener("popstate", ({ state }) => {
+  if (state?.visit === visit) {
+    display(state);
+  } else {
+    const home = { visit, name: "home" };
+    history.replaceState(home, "");
+    display(home);
+  }
+});
+
+document.querySelector(".skip").addEventListener("click", (event) => {
+  event.preventDefault();
+  document.getElementById("content").focus();
+});
 
 for (const button of document.querySelectorAll("[data-go]")) {
   button.addEventListener("click", () => {
     const destination = button.dataset.go;
-    if (destination === "calendar") {
-      openCalendar("result");
-      return;
-    }
-    if (destination === "contribution") {
-      editing = false;
-      clearError();
-    }
+    if (destination === "contribution") updateInput();
     show(destination);
   });
 }
 
-for (const button of document.querySelectorAll("[data-amount]")) {
+for (const button of document.querySelectorAll("[data-back]")) {
+  button.addEventListener("click", () => history.back());
+}
+
+for (const button of choices) {
   button.addEventListener("click", () => {
-    monthly.value = button.dataset.amount;
-    clearError();
+    fillContribution(button.dataset.amount);
   });
 }
 
-monthly.addEventListener("input", clearError);
+monthly.addEventListener("input", updateInput);
 
 document.getElementById("contribution-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  const amount = monthly.value.replace(/\s/gu, "");
+  const amount = contributionKey();
   if (!Object.hasOwn(examples, amount)) {
     setText(
       "monthly-error",
       amount ? "Для учебного примера выберите 8 000 ₽, 10 000 ₽ или 0 ₽." : "Укажите взнос. Если пока откладывать нечего, укажите 0 ₽.",
     );
-    monthlyError.hidden = false;
     monthly.setAttribute("aria-invalid", "true");
     monthly.setAttribute("aria-describedby", "monthly-help monthly-error");
     monthly.focus();
     return;
   }
   contribution = amount;
+  updateInput();
   renderContribution();
   show("review");
 });
 
 for (const option of scenarioOptions) {
-  option.addEventListener("change", () => renderCalendar(option.value));
+  option.addEventListener("change", () => {
+    view = { ...view, scenario: option.value };
+    history.replaceState(view, "");
+    renderCalendar(view.scenario);
+  });
 }
 
 document.getElementById("edit-contribution").addEventListener("click", () => {
-  editing = true;
-  monthly.value = contribution;
-  clearError();
+  fillContribution(contribution);
   show("contribution");
-});
-
-document.getElementById("contribution-back").addEventListener("click", () => {
-  show(editing ? "review" : "goal");
 });
 
 document.getElementById("save-plan").addEventListener("click", () => {
@@ -178,12 +216,9 @@ document.getElementById("save-plan").addEventListener("click", () => {
   show("account");
 });
 
-document.getElementById("account-calendar").addEventListener("click", () => openCalendar("account"));
-document.getElementById("calendar-back").addEventListener("click", () => show(calendarFrom));
+document.getElementById("account-calendar").addEventListener("click", () => show("calendar"));
 document.getElementById("check-zero").addEventListener("click", () => {
-  editing = false;
-  monthly.value = "0";
-  clearError();
+  fillContribution("0");
   show("contribution");
 });
 

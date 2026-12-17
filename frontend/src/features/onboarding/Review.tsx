@@ -19,30 +19,30 @@ export function Review({
   ];
   return (
     <>
-      <p className="step-description">
-        Проверь ответы перед расчётом. Любой из них можно изменить.
-      </p>
+      <p className="step-description">Перед расчётом можно изменить любой ответ.</p>
       <dl className="review-list">
         {summary.map(([key, label, value]) => (
           <div className="review-row" key={key}>
             <dt>{label}</dt>
-            <dd>{value}</dd>
-            <button
-              type="button"
-              className="text-button"
-              aria-label={`Изменить: ${label}`}
-              onClick={() => {
-                onEdit(key);
-              }}
-            >
-              Изменить
-            </button>
+            <dd>
+              <span>{value}</span>
+              <button
+                type="button"
+                className="text-button"
+                aria-label={`Изменить: ${label}`}
+                onClick={() => {
+                  onEdit(key);
+                }}
+              >
+                Изменить
+              </button>
+            </dd>
           </div>
         ))}
       </dl>
       <p className="calculation-note">
-        Мы распределим твои накопления на весь срок выплат. Расчёт ведётся с нулевой доходностью,
-        без инфляции, выплат СФР и налоговых льгот.
+        Мы распределим накопления на весь срок выплат. Расчёт ведётся с нулевой доходностью, без
+        инфляции, выплат СФР и налоговых льгот.
       </p>
     </>
   );

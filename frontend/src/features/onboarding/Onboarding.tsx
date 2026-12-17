@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { api } from '../../shared/api/client';
+import { api, ApiError } from '../../shared/api/client';
 import type { OnboardingPreview, Session } from '../../shared/api/client';
+import { useGoalRequestKey } from '../goals/useGoalRequestKey';
 import {
   decimalAmount,
   emptyAnswers,
@@ -23,7 +24,7 @@ const flow: Step[] = ['intro', ...questionOrder, 'review', 'result'];
 function budgetError(value: string, budget: string) {
   const contribution = decimalAmount(value);
   return contribution && exceedsAmount(contribution, budget)
-    ? `Укажи взнос до ${formatMoney(budget)}.`
+    ? `Укажите взнос не больше ${formatMoney(budget)}.`
     : '';
 }
 
@@ -34,34 +35,35 @@ function validate(step: Question, answers: Answers, budget: string) {
       answers.start >= current &&
       answers.start <= last
       ? ''
-      : 'Укажи месяц в формате ГГГГ-ММ. Подойдёт текущий месяц или любой из следующих 1200.';
+      : 'Укажите текущий месяц или дату в пределах ближайших 100 лет.';
   }
   if (step === 'duration') {
     const duration = Number(answers.duration);
     return /^\d{1,4}$/.test(answers.duration) && duration >= 1 && duration <= 1200
       ? ''
-      : 'Укажи срок от 1 до 1200 месяцев.';
+      : 'Укажите срок от 1 до 1200 месяцев.';
   }
   if (step === 'savings' && answers.hasSavings !== 'yes') {
-    return answers.hasSavings === 'no' ? '' : 'Выбери, есть ли накопления.';
+    return answers.hasSavings === 'no' ? '' : 'Укажите, есть ли у вас накопления.';
   }
   const amount = decimalAmount(answers[step]);
-  if (amount === null) return 'Укажи сумму от 0 ₽. После запятой можно ввести до двух цифр.';
+  if (amount === null) return 'Укажите сумму от 0 ₽ с точностью до копейки.';
   if ((step === 'target' || step === 'savings') && amount === '0.00')
-    return 'Укажи сумму больше нуля.';
+    return 'Укажите сумму больше нуля.';
   return step === 'contribution' ? budgetError(amount, budget) : '';
 }
 
 function heading(step: Step) {
   if (step === 'intro') return 'Из чего складывается доход';
-  if (step === 'review') return 'Проверь свой план';
-  if (step === 'result') return 'Твой план личных выплат';
+  if (step === 'review') return 'Проверьте ответы';
+  if (step === 'result') return 'Ваш план личных выплат';
   return questions[step].title;
 }
 
 export function Onboarding({
   active,
   session,
+  sessionCheckFailed,
   onLogin,
   onExit,
   onAccount,
@@ -69,6 +71,7 @@ export function Onboarding({
 }: {
   active: boolean;
   session: Session | null;
+  sessionCheckFailed: boolean;
   onLogin: (session: Session) => void;
   onExit: () => void;
   onAccount: () => void;
@@ -80,9 +83,14 @@ export function Onboarding({
   const [budget, setBudget] = useState('0.00');
   const [result, setResult] = useState<OnboardingPreview | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ text: string; kind: 'field' | 'request' } | null>(null);
   const [busy, setBusy] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const fieldsRef = useRef<HTMLFieldSetElement>(null);
+  const requestErrorRef = useRef<HTMLParagraphElement>(null);
+  const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreSaveFocus = useRef(false);
+  const { keyForGoal, finish } = useGoalRequestKey();
 
   useEffect(() => {
     if (active) {
@@ -91,14 +99,31 @@ export function Onboarding({
     }
   }, [active, step]);
 
+  useEffect(() => {
+    if (!active || !error) return;
+    if (error.kind === 'request') {
+      requestErrorRef.current?.focus();
+    } else {
+      fieldsRef.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus();
+    }
+  }, [active, error]);
+
+  useEffect(() => {
+    if (!saveOpen && restoreSaveFocus.current) {
+      restoreSaveFocus.current = false;
+      saveButtonRef.current?.focus();
+    }
+  }, [saveOpen]);
+
   const question = step !== 'intro' && step !== 'review' && step !== 'result';
   const position = flow.indexOf(step);
   const total = questionOrder.length + 1;
   const fieldError =
-    step === 'contribution' ? budgetError(answers.contribution, budget) || error : error;
+    (step === 'contribution' ? budgetError(answers.contribution, budget) : '') ||
+    (error?.kind === 'field' ? error.text : '');
 
   function go(next: Step) {
-    setError('');
+    setError(null);
     setStep(next);
   }
 
@@ -116,8 +141,8 @@ export function Onboarding({
   }
 
   function change(field: keyof Answers, value: string) {
-    setAnswers({ ...answers, [field]: value });
-    setError('');
+    setAnswers((current) => ({ ...current, [field]: value }));
+    setError(null);
   }
 
   function edit(field: Question) {
@@ -136,7 +161,16 @@ export function Onboarding({
     }
     const errorMessage = question ? validate(step, answers, budget) : '';
     if (errorMessage) {
-      setError(errorMessage);
+      setError({ kind: 'field', text: errorMessage });
+      return;
+    }
+    if (step === 'review' && validate('start', answers, budget)) {
+      setEditing({ answers, budget });
+      setStep('start');
+      setError({
+        kind: 'field',
+        text: 'Месяц начала выплат уже прошёл. Выберите текущий или более поздний месяц.',
+      });
       return;
     }
 
@@ -150,7 +184,7 @@ export function Onboarding({
     const recalculateBudget = step === 'expenses' || (step === 'income' && editing !== null);
     if (recalculateBudget || step === 'review') {
       setBusy(true);
-      setError('');
+      setError(null);
       try {
         const input = {
           take_home_income: normalized.income,
@@ -177,12 +211,19 @@ export function Onboarding({
           );
           setSaveOpen(false);
         }
-      } catch {
-        setError(
-          step === 'review'
-            ? 'Не удалось рассчитать план. Проверь месяц начала выплат и попробуй ещё раз.'
-            : 'Не удалось проверить бюджет. Попробуй ещё раз.',
-        );
+      } catch (cause) {
+        const status = cause instanceof ApiError ? cause.status : null;
+        if (status === 403) {
+          await api.session().catch(() => undefined);
+        }
+        const action = step === 'review' ? 'рассчитать план' : 'проверить бюджет';
+        setError({
+          kind: 'request',
+          text:
+            status === 422
+              ? 'Не удалось принять введённые данные. Проверьте ответы и попробуйте ещё раз.'
+              : `Не удалось ${action}. Ответы остались в этой вкладке. Попробуйте ещё раз.`,
+        });
         return;
       } finally {
         setBusy(false);
@@ -202,17 +243,23 @@ export function Onboarding({
   }
 
   function closeSave() {
+    restoreSaveFocus.current = true;
     setSaveOpen(false);
-    titleRef.current?.focus();
   }
 
   return (
     <section className="journey" aria-labelledby="journey-title">
       {step !== 'intro' && step !== 'result' && (
         <div className="journey-progress">
-          <span>Твой план</span>
-          <span>{`${String(position)} из ${String(total)}`}</span>
-          <progress aria-label="Твой план" value={position} max={total} />
+          {editing ? (
+            <span>Изменение ответа</span>
+          ) : (
+            <>
+              <span>Ваш план</span>
+              <span>{`Шаг ${String(position)} из ${String(total)}`}</span>
+              <progress aria-label="Шаги до расчёта" value={position} max={total} />
+            </>
+          )}
         </div>
       )}
       <div className="card journey-card">
@@ -225,33 +272,43 @@ export function Onboarding({
             {!saveOpen && (
               <>
                 <div className="step-actions">
-                  <button type="button" className="secondary" onClick={goBack}>
+                  <button
+                    type="button"
+                    className={result.capital_shortfall === '0.00' ? 'secondary' : undefined}
+                    onClick={goBack}
+                  >
                     Изменить параметры
                   </button>
-                  <button type="button" className="secondary" onClick={openSave}>
+                  <button
+                    type="button"
+                    className={result.capital_shortfall === '0.00' ? undefined : 'secondary'}
+                    ref={saveButtonRef}
+                    onClick={openSave}
+                  >
                     Сохранить цель
                   </button>
                 </div>
                 <div className="result-next">
                   <div>
                     <h2>Где копить и когда можно забрать деньги</h2>
-                    <p>
-                      Посмотри, с чего берут налог, какие вычеты даёт ИИС-3 и как его срок связан с
-                      твоим планом.
-                    </p>
+                    <p>Как налоги и условия ИИС-3 влияют на сумму и срок выплат.</p>
                   </div>
-                  <button type="button" onClick={onGuide}>
+                  <button type="button" className="secondary" onClick={onGuide}>
                     Налоги и ИИС-3
                   </button>
                 </div>
               </>
             )}
             <SaveGoalPanel
+              key={session?.user?.username ?? ''}
               open={saveOpen}
               session={session}
+              sessionCheckFailed={sessionCheckFailed}
               onLogin={onLogin}
               onAccount={onAccount}
               onClose={closeSave}
+              keyForGoal={keyForGoal}
+              finishSave={finish}
               target={{
                 monthly_income: answers.target,
                 money_basis: 'today',
@@ -270,7 +327,7 @@ export function Onboarding({
               void submit(event);
             }}
           >
-            <fieldset className="step-fields" disabled={busy}>
+            <fieldset className="step-fields" ref={fieldsRef} disabled={busy}>
               <legend className="visually-hidden">{heading(step)}</legend>
               {step === 'intro' && <IncomeSources />}
               {question && (
@@ -287,6 +344,11 @@ export function Onboarding({
             {fieldError && (
               <p className="feedback" id="step-error" role="alert">
                 {fieldError}
+              </p>
+            )}
+            {error?.kind === 'request' && (
+              <p className="feedback" role="alert" ref={requestErrorRef} tabIndex={-1}>
+                {error.text}
               </p>
             )}
             <div className="step-actions">

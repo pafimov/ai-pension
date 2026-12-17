@@ -14,16 +14,12 @@ export function Landing({
       <section className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-copy">
           <h1 id="landing-title">
-            Тебе 50. <span>Утро теперь твоё.</span>
+            Сколько откладывать <span>к пенсии?</span>
           </h1>
           <div className="landing-intro">
             <p>
-              Представь, что бывшие коллеги идут на работу. Ты смотришь на них из окна и сам
-              решаешь, как провести день.
-            </p>
-            <p>
-              Хочешь так же? Прикинь, сколько нужно откладывать, чтобы к выбранному возрасту жить на
-              личные накопления.
+              Рассчитайте, сколько накопится к началу выплат и каким должен быть взнос, чтобы выйти
+              на желаемую доплату к пенсии.
             </p>
             <div className="landing-actions">
               <button type="button" className="action" onClick={onStart}>
@@ -43,21 +39,21 @@ export function Landing({
         <div className="guide-grid">
           <article>
             <span className="guide-icon guide-icon-goal" aria-hidden="true" />
-            <h3>Определи нужную доплату</h3>
-            <p>Прикинь, сколько тебе понадобится из своих накоплений сверх других поступлений.</p>
+            <h3>Определите нужную доплату</h3>
+            <p>Оцените, сколько понадобится из накоплений сверх пенсии и других доходов.</p>
           </article>
           <article>
             <span className="guide-icon guide-icon-budget" aria-hidden="true" />
-            <h3>Сверь взнос с бюджетом</h3>
+            <h3>Сверьте взнос с бюджетом</h3>
             <p>
-              Узнай, на сколько хватит накоплений и как меняется план, если увеличить взнос или дать
-              себе больше времени.
+              Посмотрите, на сколько хватит накоплений и как изменится план, если увеличить взнос
+              или отложить начало выплат.
             </p>
           </article>
           <article>
             <span className="guide-icon guide-icon-plan" aria-hidden="true" />
-            <h3>Разберись, где копить</h3>
-            <p>Пойми, как налоги и срок доступа к деньгам влияют на выбор счёта.</p>
+            <h3>Узнайте, как устроен ИИС-3</h3>
+            <p>Какие есть вычеты и когда можно забрать деньги со счёта.</p>
             <button type="button" className="text-button guide-link" onClick={onGuide}>
               Налоги и ИИС-3 <span aria-hidden="true">→</span>
             </button>

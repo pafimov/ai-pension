@@ -4,26 +4,28 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from django.utils import timezone
 from ninja import Schema
 from pydantic import BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
+MONEY_PATTERN = r"^[0-9]+(?:\.[0-9]{1,2})?$"
+MoneyText = Annotated[str, Field(pattern=MONEY_PATTERN)]
+
 
 def money_is_string(value):
-    if not isinstance(value, str):
-        raise ValueError("Передавайте денежные суммы десятичной строкой")
+    if not isinstance(value, str) or re.fullmatch(MONEY_PATTERN, value) is None:
+        raise ValueError("Передавайте сумму десятичной строкой с точностью до копейки")
     return value
 
 
 Money = Annotated[
     Decimal,
     Field(ge=0, max_digits=16, decimal_places=2),
-    BeforeValidator(money_is_string, json_schema_input_type=str),
+    BeforeValidator(money_is_string, json_schema_input_type=MoneyText),
 ]
 PositiveMoney = Annotated[
     Decimal,
     Field(gt=0, max_digits=16, decimal_places=2),
-    BeforeValidator(money_is_string, json_schema_input_type=str),
+    BeforeValidator(money_is_string, json_schema_input_type=MoneyText),
 ]
 PayoutMonths = Annotated[int, Field(strict=True, ge=1, le=1200)]
 
@@ -41,8 +43,8 @@ class GoalInput(Schema):
     @field_validator("payout_start")
     @classmethod
     def valid_start(cls, value: date) -> date:
-        if value.day != 1 or value < timezone.now().date().replace(day=1):
-            raise ValueError("Нужен первый день текущего или будущего месяца")
+        if value.day != 1:
+            raise ValueError("Укажите первый день месяца")
         return value
 
 

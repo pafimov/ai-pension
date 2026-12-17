@@ -18,7 +18,7 @@
       </div>
     </header>
 
-    <main id="content" class="shell">
+    <main id="content" class="shell" tabindex="-1">
       <section id="home" class="screen" aria-labelledby="home-title">
         <div class="hero">
           <div class="hero-copy">
@@ -54,17 +54,17 @@
         <p class="lead">Укажите посильный взнос. Для этой цели в учебном примере пока ничего не накоплено.</p>
         <form id="contribution-form" novalidate>
           <label for="monthly">Взнос в месяц, ₽</label>
-          <p id="monthly-help" class="field-help">Введите одну из учебных сумм ниже или выберите её кнопкой.</p>
+          <p id="monthly-help" class="field-help">Выберите одну из трёх учебных сумм или введите её сами.</p>
           <input id="monthly" name="monthly" aria-describedby="monthly-help" inputmode="numeric" autocomplete="off" maxlength="24">
-          <p id="monthly-error" class="field-error" hidden></p>
+          <p id="monthly-error" class="field-error" role="alert"></p>
           <div class="choices" aria-label="Суммы примера" role="group">
-            <button type="button" data-amount="8000">8 000 ₽</button>
-            <button type="button" data-amount="10000">10 000 ₽</button>
-            <button type="button" data-amount="0">0 ₽</button>
+            <button type="button" data-amount="8000" aria-pressed="false">8 000 ₽</button>
+            <button type="button" data-amount="10000" aria-pressed="false">10 000 ₽</button>
+            <button type="button" data-amount="0" aria-pressed="false">0 ₽</button>
           </div>
           <div class="actions">
             <button type="submit" class="primary">Проверить ответы</button>
-            <button type="button" class="quiet" id="contribution-back">Назад</button>
+            <button type="button" class="quiet" data-back>Назад</button>
           </div>
         </form>
       </section>
@@ -100,7 +100,7 @@
             <div><dt>Не хватит к январю 2027</dt><dd class="money" id="result-gap"></dd></div>
           </dl>
         </div>
-        <p class="data-source">Накопления показаны в рублях на январь 2027. В учебном расчёте доход при накоплении равен нулю.</p>
+        <p class="data-source">В примере 12 взносов до начала выплат. Доход от вложений не учтён. Суммы показаны в рублях на дату начала выплат.</p>
         <div class="actions">
           <button type="button" class="primary" data-go="calendar">Открыть календарь выплат</button>
           <button type="button" class="quiet" data-go="review">Проверить ответы</button>
@@ -110,7 +110,8 @@
       <section id="calendar" class="screen" aria-labelledby="calendar-title" hidden>
         <p class="context" id="calendar-context">Учебный расчёт</p>
         <h1 id="calendar-title" tabindex="-1">Календарь выплат</h1>
-        <p class="lead">Здесь показано, как пойдут выплаты, если к январю 2027 накопится 120 000 ₽.</p>
+        <p class="lead">Календарь показывает выплаты, если к январю 2027 года накопится 120 000 ₽.</p>
+        <p class="field-help">Купоны поступают по облигациям. Если их не хватает, к выплате добавляют деньги из резерва.</p>
         <div class="calendar-layout">
           <div>
             <fieldset class="scenarios">
@@ -126,7 +127,7 @@
           </div>
           <div class="calendar-rows">
             <details open>
-              <summary><span>Январь 2027</span><strong class="money">Выплата 10 000 ₽</strong></summary>
+              <summary><span>Январь 2027</span><strong class="money">Выплата 10 000 ₽</strong><span class="disclosure-sign" aria-hidden="true"></span></summary>
               <dl class="facts compact">
                 <div><dt>Купоны после налога и расходов</dt><dd class="money">0 ₽</dd></div>
                 <div><dt>Из резерва</dt><dd class="money">10 000 ₽</dd></div>
@@ -134,7 +135,7 @@
               </dl>
             </details>
             <details open>
-              <summary><span>Февраль 2027</span><strong class="money" id="february-payment"></strong></summary>
+              <summary><span>Февраль 2027</span><strong class="money" id="february-payment"></strong><span class="disclosure-sign" aria-hidden="true"></span></summary>
               <dl class="facts compact">
                 <div><dt>Купоны после налога и расходов</dt><dd class="money" id="february-coupon"></dd></div>
                 <div><dt>Из резерва</dt><dd class="money">0 ₽</dd></div>
@@ -143,16 +144,16 @@
               </dl>
             </details>
             <details>
-              <summary><span>Возврат капитала</span><strong class="money">100 000 ₽</strong></summary>
+              <summary><span>Возврат капитала</span><strong class="money">100 000 ₽</strong><span class="disclosure-sign" aria-hidden="true"></span></summary>
               <p>В феврале возвращается номинал облигаций. Эта сумма остаётся в капитале. Выплаты по учебному плану идут из купонов и резерва.</p>
             </details>
           </div>
         </div>
         <div class="actions" id="calendar-actions">
-          <button type="button" id="save-plan" class="primary">Сохранить в учебном кабинете</button>
-          <button type="button" class="quiet" id="calendar-back">К результату</button>
+          <button type="button" id="save-plan" class="primary">Сохранить основной план</button>
+          <button type="button" class="quiet" id="calendar-back" data-back>К результату</button>
         </div>
-        <p class="data-source" id="save-note">Сохранится основной план. Он доступен до обновления или закрытия страницы.</p>
+        <p class="data-source" id="save-note">План откроется в учебном кабинете и останется доступен до обновления или закрытия страницы.</p>
       </section>
 
       <section id="account" class="screen" aria-labelledby="account-title" hidden>
@@ -181,15 +182,15 @@
         <p class="context">Состояние примера · Выплаты начинаются сейчас</p>
         <h1 id="immediate-title" tabindex="-1">Сейчас нужно добавить 30 000 ₽</h1>
         <p class="lead">Накоплено 90 000 ₽ из нужных 120 000 ₽. До первой выплаты больше нет полных месяцев, поэтому взнос на месяц не рассчитан.</p>
-        <div class="actions"><button type="button" class="primary" data-go="home">К началу примера</button></div>
+        <div class="actions"><button type="button" class="primary" data-back>Назад</button></div>
       </section>
 
       <section id="unavailable" class="screen narrow" aria-labelledby="unavailable-title" hidden>
         <p class="context">Состояние примера · Расчёт недоступен</p>
         <h1 id="unavailable-title" tabindex="-1">Пока не хватает данных для расчёта</h1>
-        <p class="lead">На февраль ожидается купон, но в исходных данных нет суммы выплаты. Можно вернуться к тем же ответам в этой вкладке.</p>
+        <p class="lead">На февраль ожидается купон, но в исходных данных нет суммы выплаты.</p>
         <div class="actions">
-          <button type="button" class="primary" data-go="review">Вернуться к ответам</button>
+          <button type="button" class="primary" data-back>Назад</button>
           <button type="button" class="quiet" id="unavailable-account" data-go="account" hidden>Открыть сохранённый план</button>
         </div>
       </section>

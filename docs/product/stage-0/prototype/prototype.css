@@ -268,7 +268,7 @@ form label {
   border: 2px solid var(--error);
 }
 
-.field-error {
+.field-error:not(:empty) {
   margin-top: .55rem;
   color: var(--error);
   font-weight: 600;
@@ -282,7 +282,7 @@ form label {
 }
 
 .choices button {
-  border: 1px solid var(--line);
+  border: 1px solid var(--muted);
   border-radius: .35rem;
   background: var(--surface);
   color: var(--accent);
@@ -291,6 +291,13 @@ form label {
 
 .choices button:hover {
   border-color: var(--accent);
+}
+
+.choices button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 650;
 }
 
 .result-grid,
@@ -400,11 +407,11 @@ form label {
   margin-left: auto;
 }
 
-.calendar-rows summary::after {
+.disclosure-sign::before {
   content: "+";
 }
 
-.calendar-rows details[open] summary::after {
+.calendar-rows details[open] .disclosure-sign::before {
   content: "−";
 }
 
