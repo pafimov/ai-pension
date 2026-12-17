@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+    <title>Личная пенсия · Учебный пример</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="prototype.css">
+    <script src="prototype.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Перейти к содержанию</a>
+    <header class="masthead">
+      <div class="shell header-layout">
+        <button type="button" class="brand" data-go="home">Личная пенсия</button>
+        <span class="prototype-note">Учебный пример</span>
+      </div>
+    </header>
+
+    <main id="content" class="shell">
+      <section id="home" class="screen" aria-labelledby="home-title">
+        <div class="hero">
+          <div class="hero-copy">
+            <h1 id="home-title" tabindex="-1">Сколько откладывать к пенсии?</h1>
+            <p class="lead">Оцените, какую доплату дадут личные накопления и сколько денег потребуется к началу выплат.</p>
+            <div class="actions">
+              <button type="button" class="primary" data-go="goal">Составить свой план</button>
+              <button type="button" class="quiet" data-go="account" id="open-account" hidden>Открыть сохранённый план</button>
+            </div>
+          </div>
+          <img class="hero-photo" src="../../../../frontend/src/assets/morning-at-fifty.webp" width="1536" height="1024" alt="">
+        </div>
+      </section>
+
+      <section id="goal" class="screen narrow" aria-labelledby="goal-title" hidden>
+        <p class="context">Параметры плана</p>
+        <h1 id="goal-title" tabindex="-1">Сколько хотите получать из накоплений?</h1>
+        <p class="lead">Доплата из накоплений идёт сверх пенсии и других доходов. Для примера возьмём такую цель.</p>
+        <dl class="facts">
+          <div><dt>Личная доплата в рублях на январь 2027</dt><dd class="money">10 000 ₽ в месяц</dd></div>
+          <div><dt>Начало выплат</dt><dd>Январь 2027</dd></div>
+          <div><dt>Срок выплат в примере</dt><dd>2 месяца</dd></div>
+        </dl>
+        <div class="actions">
+          <button type="button" class="primary" data-go="contribution">Выбрать эту цель</button>
+          <button type="button" class="quiet" data-go="home">На главную</button>
+        </div>
+      </section>
+
+      <section id="contribution" class="screen narrow" aria-labelledby="contribution-title" hidden>
+        <p class="context">Параметры плана</p>
+        <h1 id="contribution-title" tabindex="-1">Сколько вам удобно откладывать?</h1>
+        <p class="lead">Укажите посильный взнос. Для этой цели в учебном примере пока ничего не накоплено.</p>
+        <form id="contribution-form" novalidate>
+          <label for="monthly">Взнос в месяц, ₽</label>
+          <p id="monthly-help" class="field-help">Введите одну из учебных сумм ниже или выберите её кнопкой.</p>
+          <input id="monthly" name="monthly" aria-describedby="monthly-help" inputmode="numeric" autocomplete="off" maxlength="24">
+          <p id="monthly-error" class="field-error" hidden></p>
+          <div class="choices" aria-label="Суммы примера" role="group">
+            <button type="button" data-amount="8000">8 000 ₽</button>
+            <button type="button" data-amount="10000">10 000 ₽</button>
+            <button type="button" data-amount="0">0 ₽</button>
+          </div>
+          <div class="actions">
+            <button type="submit" class="primary">Проверить ответы</button>
+            <button type="button" class="quiet" id="contribution-back">Назад</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="review" class="screen narrow" aria-labelledby="review-title" hidden>
+        <p class="context">Параметры плана</p>
+        <h1 id="review-title" tabindex="-1">Проверьте ответы</h1>
+        <dl class="facts">
+          <div><dt>Личная доплата в рублях на январь 2027</dt><dd class="money">10 000 ₽ в месяц</dd></div>
+          <div><dt>Выплаты</dt><dd>Январь и февраль 2027</dd></div>
+          <div><dt>Уже накоплено</dt><dd class="money">0 ₽</dd></div>
+          <div><dt>Посильный взнос в месяц</dt><dd class="money" id="review-contribution"></dd></div>
+        </dl>
+        <div class="actions">
+          <button type="button" class="primary" data-go="result">Рассчитать план</button>
+          <button type="button" class="quiet" id="edit-contribution">Изменить взнос</button>
+        </div>
+      </section>
+
+      <section id="result" class="screen" aria-labelledby="result-title" hidden>
+        <p class="context">Цель · 10 000 ₽ в месяц с января 2027</p>
+        <h1 id="result-title" tabindex="-1">Ваш план накоплений</h1>
+        <div class="result-grid">
+          <article class="result-highlight" aria-labelledby="required-title">
+            <h2 id="required-title">Нужный взнос</h2>
+            <p class="hero-amount money">10 000 ₽ <span>в месяц</span></p>
+            <p id="result-description"></p>
+          </article>
+          <dl class="facts result-facts">
+            <div><dt>Ваш посильный взнос</dt><dd class="money" id="result-contribution"></dd></div>
+            <div><dt>Накопится к январю 2027</dt><dd class="money" id="result-capital"></dd></div>
+            <div><dt>Нужно к январю 2027</dt><dd class="money">120 000 ₽</dd></div>
+            <div><dt>Не хватит к январю 2027</dt><dd class="money" id="result-gap"></dd></div>
+          </dl>
+        </div>
+        <p class="data-source">Накопления показаны в рублях на январь 2027. В учебном расчёте доход при накоплении равен нулю.</p>
+        <div class="actions">
+          <button type="button" class="primary" data-go="calendar">Открыть календарь выплат</button>
+          <button type="button" class="quiet" data-go="review">Проверить ответы</button>
+        </div>
+      </section>
+
+      <section id="calendar" class="screen" aria-labelledby="calendar-title" hidden>
+        <p class="context" id="calendar-context">Учебный расчёт</p>
+        <h1 id="calendar-title" tabindex="-1">Календарь выплат</h1>
+        <p class="lead">Здесь показано, как пойдут выплаты, если к январю 2027 накопится 120 000 ₽.</p>
+        <div class="calendar-layout">
+          <div>
+            <fieldset class="scenarios">
+              <legend>Условия выплат</legend>
+              <label><input type="radio" name="scenario" value="base" checked> По плану</label>
+              <label><input type="radio" name="scenario" value="missed"> Февральский купон пропущен</label>
+            </fieldset>
+            <div class="scenario-status" id="scenario-status" role="status" aria-atomic="true"></div>
+            <dl class="summary-pair">
+              <div><dt>Выплаты покрыты</dt><dd id="months-covered"></dd></div>
+              <div><dt>Самая большая нехватка за месяц</dt><dd class="money" id="largest-gap"></dd></div>
+            </dl>
+          </div>
+          <div class="calendar-rows">
+            <details open>
+              <summary><span>Январь 2027</span><strong class="money">Выплата 10 000 ₽</strong></summary>
+              <dl class="facts compact">
+                <div><dt>Купоны после налога и расходов</dt><dd class="money">0 ₽</dd></div>
+                <div><dt>Из резерва</dt><dd class="money">10 000 ₽</dd></div>
+                <div><dt>Осталось в резерве</dt><dd class="money">0 ₽</dd></div>
+              </dl>
+            </details>
+            <details open>
+              <summary><span>Февраль 2027</span><strong class="money" id="february-payment"></strong></summary>
+              <dl class="facts compact">
+                <div><dt>Купоны после налога и расходов</dt><dd class="money" id="february-coupon"></dd></div>
+                <div><dt>Из резерва</dt><dd class="money">0 ₽</dd></div>
+                <div><dt>Осталось в резерве</dt><dd class="money" id="february-reserve"></dd></div>
+                <div><dt>Не хватает на выплату</dt><dd class="money" id="february-gap"></dd></div>
+              </dl>
+            </details>
+            <details>
+              <summary><span>Возврат капитала</span><strong class="money">100 000 ₽</strong></summary>
+              <p>В феврале возвращается номинал облигаций. Эта сумма остаётся в капитале. Выплаты по учебному плану идут из купонов и резерва.</p>
+            </details>
+          </div>
+        </div>
+        <div class="actions" id="calendar-actions">
+          <button type="button" id="save-plan" class="primary">Сохранить в учебном кабинете</button>
+          <button type="button" class="quiet" id="calendar-back">К результату</button>
+        </div>
+        <p class="data-source" id="save-note">Сохранится основной план. Он доступен до обновления или закрытия страницы.</p>
+      </section>
+
+      <section id="account" class="screen" aria-labelledby="account-title" hidden>
+        <p class="context">Учебный кабинет</p>
+        <h1 id="account-title" tabindex="-1">Ваш сохранённый план</h1>
+        <div class="result-grid">
+          <article class="result-highlight" aria-labelledby="account-goal">
+            <h2 id="account-goal">Личная доплата с января 2027</h2>
+            <p class="hero-amount money">10 000 ₽ <span>в месяц</span></p>
+            <p id="account-summary"></p>
+          </article>
+          <dl class="facts result-facts">
+            <div><dt>Отложено по записям кабинета</dt><dd>Нет записей</dd></div>
+            <div><dt>Взнос по сохранённому плану</dt><dd class="money" id="account-contribution"></dd></div>
+            <div><dt>Прогноз накоплений к январю 2027</dt><dd class="money" id="account-capital"></dd></div>
+            <div><dt>Дата учебного расчёта</dt><dd>1 января 2026</dd></div>
+          </dl>
+        </div>
+        <div class="actions">
+          <button type="button" class="primary" id="account-calendar">Открыть календарь</button>
+          <button type="button" class="quiet" data-go="home">На главную</button>
+        </div>
+      </section>
+
+      <section id="immediate" class="screen narrow" aria-labelledby="immediate-title" hidden>
+        <p class="context">Состояние примера · Выплаты начинаются сейчас</p>
+        <h1 id="immediate-title" tabindex="-1">Сейчас нужно добавить 30 000 ₽</h1>
+        <p class="lead">Накоплено 90 000 ₽ из нужных 120 000 ₽. До первой выплаты больше нет полных месяцев, поэтому взнос на месяц не рассчитан.</p>
+        <div class="actions"><button type="button" class="primary" data-go="home">К началу примера</button></div>
+      </section>
+
+      <section id="unavailable" class="screen narrow" aria-labelledby="unavailable-title" hidden>
+        <p class="context">Состояние примера · Расчёт недоступен</p>
+        <h1 id="unavailable-title" tabindex="-1">Пока не хватает данных для расчёта</h1>
+        <p class="lead">На февраль ожидается купон, но в исходных данных нет суммы выплаты. Можно вернуться к тем же ответам в этой вкладке.</p>
+        <div class="actions">
+          <button type="button" class="primary" data-go="review">Вернуться к ответам</button>
+          <button type="button" class="quiet" id="unavailable-account" data-go="account" hidden>Открыть сохранённый план</button>
+        </div>
+      </section>
+      <noscript><p>Для перехода между экранами прототипа нужно включить JavaScript.</p></noscript>
+    </main>
+
+    <footer class="shell footer">
+      <details>
+        <summary>Другие состояния прототипа</summary>
+        <div class="state-links">
+          <button type="button" class="quiet" id="check-zero">Нулевой взнос</button>
+          <button type="button" class="quiet" data-go="immediate">Выплаты начинаются сейчас</button>
+          <button type="button" class="quiet" data-go="unavailable">Недоступные данные</button>
+        </div>
+      </details>
+    </footer>
+  </body>
+</html>
