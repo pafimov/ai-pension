@@ -1,0 +1,514 @@
+openapi: 3.1.0
+info:
+  title: Проект API закрытого тестового стенда
+  version: 0.1.0-draft
+  description: >
+    Проект контракта для испытаний FR-7, FR-8, FR-9 и NFR-2 на виртуальном счёте.
+    Эти операции отсутствуют в текущем API. Сервер определяет тестовый контур,
+    проверяет роль оператора и доступ к виртуальному счёту по сессии.
+    Компонент диалога лишён права отправки. Адрес брокера, режим исполнения
+    и учётные данные задаются только на стенде.
+servers:
+  - url: /
+    description: Тот же origin на выделенном закрытом стенде
+security:
+  - sessionCookie: []
+paths:
+  /sandbox/v1/purchase-plans/{planId}:
+    parameters:
+      - $ref: '#/components/parameters/PlanId'
+    get:
+      operationId: getSandboxPurchasePlan
+      summary: Получить версию тестового плана покупки
+      responses:
+        '200':
+          description: Неизменные параметры для показа перед согласием
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasePlan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sandbox/v1/purchase-plans/{planId}/consents:
+    parameters:
+      - $ref: '#/components/parameters/PlanId'
+    post:
+      operationId: confirmSandboxPurchasePlan
+      summary: Подтвердить показанные параметры покупки
+      description: >
+        Фиксирует согласие для владельца, виртуального счёта и хеша плана.
+        При смене счёта или цены требуется согласие на новую версию.
+        Подтверждение само по себе не запускает передачу.
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentInput'
+      responses:
+        '201':
+          description: Согласие сохранено или возвращено по ключу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consent'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /sandbox/v1/intents/{intentId}:
+    parameters:
+      - $ref: '#/components/parameters/IntentId'
+    get:
+      operationId: getSandboxIntent
+      summary: Получить сохранённое состояние намерения
+      description: Читает запись стенда. Для проверки внешнего состояния используется сверка.
+      responses:
+        '200':
+          $ref: '#/components/responses/IntentStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sandbox/v1/intents/{intentId}/submit:
+    parameters:
+      - $ref: '#/components/parameters/IntentId'
+    post:
+      operationId: submitSandboxIntent
+      summary: Передать одно заранее созданное тестовое намерение
+      description: >
+        Требует отдельного действия оператора после согласия. Перед передачей
+        шлюз проверяет счёт, согласие, срок плана, свежесть цены, условия торгов,
+        допуск выпуска, лимиты, средства и состояние серии. В транзакции
+        сохраняет переход в transmitting, резерв средств, постоянный ключ и ссылку
+        на согласие. Записывает допуски и причины отказов в журнал.
+        Повтор с исходным ключом показывает текущую запись. Новый ключ
+        для уже принятого к передаче намерения отклоняется. При потере
+        ответа или неопределённом исходе после перезапуска сохраняется
+        transmission_unknown. До сверки серия заблокирована,
+        повторной передачи нет.
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentReference'
+      responses:
+        '200':
+          $ref: '#/components/responses/IntentStatus'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Передача отклонена без обращения к брокеру
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                repeatForbidden:
+                  summary: Новый ключ для намерения с неизвестным результатом
+                  value:
+                    code: retransmission_forbidden
+                    message: Передача уже начата. Выполните сверку.
+                    next_action: reconcile
+                seriesBlocked:
+                  summary: В серии есть другое намерение с неизвестным результатом
+                  value:
+                    code: series_blocked
+                    message: Перед следующей отправкой выполните сверку предыдущей заявки.
+                    next_action: reconcile
+  /sandbox/v1/intents/{intentId}/reconcile:
+    parameters:
+      - $ref: '#/components/parameters/IntentId'
+    post:
+      operationId: reconcileSandboxIntent
+      summary: Сверить состояние намерения с тестовым контуром
+      description: >
+        Использует сохранённый ключ передачи, учитывает исполнения однократно
+        и сверяет операции, изменение позиции в бумагах, списание и комиссию.
+        Расхождение или всё ещё неизвестный результат сохраняют блокировку
+        серии. Ключ этой операции защищает запись сверки от дубля.
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/IntentStatus'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /sandbox/v1/series/{seriesId}/stop:
+    parameters:
+      - $ref: '#/components/parameters/SeriesId'
+    post:
+      operationId: stopSandboxSeries
+      summary: Остановить тестовую серию
+      description: >
+        Шлюз записывает остановку в журнал и блокирует переход ожидающих
+        намерений в передачу. Если передача была зафиксирована первой,
+        по ней остаются доступны статус и сверка. Остановка серии
+        не отменяет уже переданные заявки.
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/SeriesStatus'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /sandbox/v1/series/{seriesId}/resume:
+    parameters:
+      - $ref: '#/components/parameters/SeriesId'
+    post:
+      operationId: resumeSandboxSeries
+      summary: Возобновить допуск ожидающих намерений
+      description: >
+        Снимает остановку после повторной проверки согласия и условий допуска.
+        При неизвестной передаче или расхождении серия остаётся заблокированной.
+        Следующее ожидающее намерение передаётся отдельным запросом с повторной
+        проверкой всех условий.
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentReference'
+      responses:
+        '200':
+          $ref: '#/components/responses/SeriesStatus'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: sessionid
+      description: HttpOnly cookie сессии выделенного стенда.
+    csrfCookie:
+      type: apiKey
+      in: cookie
+      name: csrftoken
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRFToken
+      description: Актуальное значение cookie csrftoken.
+  parameters:
+    PlanId:
+      in: path
+      name: planId
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    IntentId:
+      in: path
+      name: intentId
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    SeriesId:
+      in: path
+      name: seriesId
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      description: >
+        Один UUID на действие. Ключ ограничен инициатором и операцией.
+        Повтор с тем же ключом и теми же параметрами использует существующую запись.
+        Повтор с изменённым ресурсом или телом даёт 409.
+      schema:
+        $ref: '#/components/schemas/Uuid'
+  responses:
+    InvalidRequest:
+      description: Неверный UUID, заголовок или тело запроса
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Нет действующей сессии стенда
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Действие запрещено ролью, контуром или проверкой CSRF
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Ресурс отсутствует или недоступен инициатору по его области доступа
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Конфликт ключа, версии, состояния или условий допуска
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    SeriesStatus:
+      description: Текущее состояние серии
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Series'
+    IntentStatus:
+      description: Текущее состояние намерения
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Intent'
+          examples:
+            partialFill:
+              summary: Исполнены 2 из 5 лотов
+              value:
+                id: 00000000-0000-4000-8000-000000000001
+                series_id: 00000000-0000-4000-8000-000000000002
+                transmission_status: partial
+                requested_lots: 5
+                filled_lots: 2
+                remaining_lots: 3
+                reconciliation_status: pending
+            unknown:
+              summary: Ответ о передаче потерян
+              value:
+                id: 00000000-0000-4000-8000-000000000001
+                series_id: 00000000-0000-4000-8000-000000000002
+                transmission_status: transmission_unknown
+                requested_lots: 5
+                filled_lots: 0
+                remaining_lots: 5
+                reconciliation_status: pending
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+    Money:
+      type: string
+      pattern: '^(0|[1-9][0-9]*)\.[0-9]{2}$'
+      description: Неотрицательная сумма в рублях в виде десятичной строки.
+    PurchasePlan:
+      type: object
+      required: [id, plan_version_id, snapshot_id, series_id, virtual_account_id, plan_hash, currency, expires_at, payout_reserve, cash_remainder, estimated_cost, lines]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        plan_version_id:
+          $ref: '#/components/schemas/Uuid'
+        snapshot_id:
+          $ref: '#/components/schemas/Uuid'
+        series_id:
+          $ref: '#/components/schemas/Uuid'
+        virtual_account_id:
+          $ref: '#/components/schemas/Uuid'
+        plan_hash:
+          type: string
+          description: Контрольная сумма неизменных параметров, вычисленная сервером.
+        currency:
+          type: string
+          const: RUB
+        expires_at:
+          type: string
+          format: date-time
+        payout_reserve:
+          $ref: '#/components/schemas/Money'
+        cash_remainder:
+          $ref: '#/components/schemas/Money'
+        estimated_cost:
+          $ref: '#/components/schemas/Money'
+        lines:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/PurchaseLine'
+    PurchaseLine:
+      type: object
+      required: [intent_id, instrument_code, lots, securities_per_lot, limit_price_per_security, accrued_interest, estimated_fee, quote_at, reason]
+      additionalProperties: false
+      properties:
+        intent_id:
+          $ref: '#/components/schemas/Uuid'
+        instrument_code:
+          type: string
+        lots:
+          type: integer
+          minimum: 1
+        securities_per_lot:
+          type: integer
+          minimum: 1
+        limit_price_per_security:
+          $ref: '#/components/schemas/Money'
+        accrued_interest:
+          $ref: '#/components/schemas/Money'
+          description: Оценка НКД по всей позиции.
+        estimated_fee:
+          $ref: '#/components/schemas/Money'
+        quote_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+    ConsentInput:
+      type: object
+      required: [confirmed, plan_hash]
+      additionalProperties: false
+      properties:
+        confirmed:
+          type: boolean
+          const: true
+        plan_hash:
+          type: string
+          minLength: 1
+    Consent:
+      type: object
+      required: [id, purchase_plan_id, virtual_account_id, plan_hash, confirmed_at, expires_at]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        purchase_plan_id:
+          $ref: '#/components/schemas/Uuid'
+        virtual_account_id:
+          $ref: '#/components/schemas/Uuid'
+        plan_hash:
+          type: string
+        confirmed_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+    ConsentReference:
+      type: object
+      required: [consent_id]
+      additionalProperties: false
+      properties:
+        consent_id:
+          $ref: '#/components/schemas/Uuid'
+    Intent:
+      type: object
+      required: [id, series_id, transmission_status, requested_lots, filled_lots, remaining_lots, reconciliation_status]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        series_id:
+          $ref: '#/components/schemas/Uuid'
+        transmission_status:
+          type: string
+          enum: [pending, transmitting, transmission_unknown, accepted, partial, filled, cancelled, rejected]
+        requested_lots:
+          type: integer
+          minimum: 1
+        filled_lots:
+          type: integer
+          minimum: 0
+          description: Подтверждённое количество исполненных лотов.
+        remaining_lots:
+          type: integer
+          minimum: 0
+          description: Разница между запрошенными и подтверждёнными исполненными лотами.
+        reconciliation_status:
+          type: string
+          enum: [pending, matched, discrepancy]
+    Series:
+      type: object
+      required: [id, stopped, blocking_intent_id]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        stopped:
+          type: boolean
+        blocking_intent_id:
+          description: Первое намерение, которое требует сверки, если такое есть.
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+    Error:
+      type: object
+      required: [code, message]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          enum: [invalid_request, session_required, csrf_failed, forbidden, test_contour_required, not_found, idempotency_conflict, consent_required, consent_expired, plan_changed, plan_expired, stale_quote, instrument_excluded, trading_unavailable, risk_limit_exceeded, insufficient_funds, series_stopped, series_blocked, retransmission_forbidden, reconciliation_not_available]
+        message:
+          type: string
+        next_action:
+          type: string
+          enum: [sign_in, refresh_session, refresh_plan, confirm_plan, reconcile, resume_series]
