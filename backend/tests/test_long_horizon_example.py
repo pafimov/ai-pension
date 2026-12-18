@@ -117,10 +117,34 @@ def test_export_long_horizon_demo_contains_all_months_and_server_preview(tmp_pat
     assert preview["projected_monthly_income"] == "20833.33"
     assert preview["monthly_income_shortfall"] == "9166.67"
     assert preview["capital_progress_percent"] == 69
-    assert preview["milestones"][-1] == {
-        "year": 2052,
+    money_path = preview["money_path"]
+    assert money_path["total_contributions"] == "4500000.00"
+    assert money_path["total_payouts"] == "4999999.20"
+    assert money_path["remaining_capital"] == "0.80"
+    points = {point["months_elapsed"]: point for point in money_path["points"]}
+    assert points[300] == {
+        "months_elapsed": 300,
+        "at": "2052-01-01",
         "capital": "5000000.00",
-        "progress_percent": 69,
+        "paid": "0.00",
+        "contributed": "4500000.00",
+        "capital_height_bps": 10000,
+    }
+    assert points[301] == {
+        "months_elapsed": 301,
+        "at": "2052-02-01",
+        "capital": "4979166.67",
+        "paid": "20833.33",
+        "contributed": "4500000.00",
+        "capital_height_bps": 9958,
+    }
+    assert points[540] == {
+        "months_elapsed": 540,
+        "at": "2072-01-01",
+        "capital": "0.80",
+        "paid": "4999999.20",
+        "contributed": "4500000.00",
+        "capital_height_bps": 0,
     }
     assert choices["22333.34"]["preview"]["capital_shortfall"] == "0.00"
     assert choices["18500.00"]["bond"]["capital_shortfall"] == "0.00"

@@ -18,38 +18,93 @@ window.PENSION_DEMO = {
         "capital_shortfall": "6700000.00",
         "monthly_income_shortfall": "27916.67",
         "capital_progress_percent": 6,
-        "milestones": [
-          {
-            "year": 2027,
-            "capital": "500000.00",
-            "progress_percent": 6
-          },
-          {
-            "year": 2032,
-            "capital": "500000.00",
-            "progress_percent": 6
-          },
-          {
-            "year": 2037,
-            "capital": "500000.00",
-            "progress_percent": 6
-          },
-          {
-            "year": 2042,
-            "capital": "500000.00",
-            "progress_percent": 6
-          },
-          {
-            "year": 2047,
-            "capital": "500000.00",
-            "progress_percent": 6
-          },
-          {
-            "year": 2052,
-            "capital": "500000.00",
-            "progress_percent": 6
-          }
-        ]
+        "money_path": {
+          "total_contributions": "0.00",
+          "total_payouts": "499999.20",
+          "remaining_capital": "0.80",
+          "points": [
+            {
+              "months_elapsed": 0,
+              "at": "2027-01-01",
+              "capital": "500000.00",
+              "paid": "0.00",
+              "contributed": "0.00",
+              "capital_height_bps": 10000
+            },
+            {
+              "months_elapsed": 75,
+              "at": "2033-04-01",
+              "capital": "500000.00",
+              "paid": "0.00",
+              "contributed": "0.00",
+              "capital_height_bps": 10000
+            },
+            {
+              "months_elapsed": 150,
+              "at": "2039-07-01",
+              "capital": "500000.00",
+              "paid": "0.00",
+              "contributed": "0.00",
+              "capital_height_bps": 10000
+            },
+            {
+              "months_elapsed": 225,
+              "at": "2045-10-01",
+              "capital": "500000.00",
+              "paid": "0.00",
+              "contributed": "0.00",
+              "capital_height_bps": 10000
+            },
+            {
+              "months_elapsed": 300,
+              "at": "2052-01-01",
+              "capital": "500000.00",
+              "paid": "0.00",
+              "contributed": "0.00",
+              "capital_height_bps": 10000
+            },
+            {
+              "months_elapsed": 301,
+              "at": "2052-02-01",
+              "capital": "497916.67",
+              "paid": "2083.33",
+              "contributed": "0.00",
+              "capital_height_bps": 9958
+            },
+            {
+              "months_elapsed": 360,
+              "at": "2057-01-01",
+              "capital": "375000.20",
+              "paid": "124999.80",
+              "contributed": "0.00",
+              "capital_height_bps": 7500
+            },
+            {
+              "months_elapsed": 420,
+              "at": "2062-01-01",
+              "capital": "250000.40",
+              "paid": "249999.60",
+              "contributed": "0.00",
+              "capital_height_bps": 5000
+            },
+            {
+              "months_elapsed": 480,
+              "at": "2067-01-01",
+              "capital": "125000.60",
+              "paid": "374999.40",
+              "contributed": "0.00",
+              "capital_height_bps": 2500
+            },
+            {
+              "months_elapsed": 540,
+              "at": "2072-01-01",
+              "capital": "0.80",
+              "paid": "499999.20",
+              "contributed": "0.00",
+              "capital_height_bps": 0
+            }
+          ]
+        }
       },
       "bond": {
         "projected_capital": "500000.00",
@@ -69,38 +124,93 @@ window.PENSION_DEMO = {
         "capital_shortfall": "2200000.00",
         "monthly_income_shortfall": "9166.67",
         "capital_progress_percent": 69,
-        "milestones": [
-          {
-            "year": 2027,
-            "capital": "500000.00",
-            "progress_percent": 6
-          },
-          {
-            "year": 2032,
-            "capital": "1400000.00",
-            "progress_percent": 19
-          },
-          {
-            "year": 2037,
-            "capital": "2300000.00",
-            "progress_percent": 31
-          },
-          {
-            "year": 2042,
-            "capital": "3200000.00",
-            "progress_percent": 44
-          },
-          {
-            "year": 2047,
-            "capital": "4100000.00",
-            "progress_percent": 56
-          },
-          {
-            "year": 2052,
-            "capital": "5000000.00",
-            "progress_percent": 69
-          }
-        ]
+        "money_path": {
+          "total_contributions": "4500000.00",
+          "total_payouts": "4999999.20",
+          "remaining_capital": "0.80",
+          "points": [
+            {
+              "months_elapsed": 0,
+              "at": "2027-01-01",
+              "capital": "500000.00",
+              "paid": "0.00",
+              "contributed": "0.00",
+              "capital_height_bps": 1000
+            },
+            {
+              "months_elapsed": 75,
+              "at": "2033-04-01",
+              "capital": "1625000.00",
+              "paid": "0.00",
+              "contributed": "1125000.00",
+              "capital_height_bps": 3250
+            },
+            {
+              "months_elapsed": 150,
+              "at": "2039-07-01",
+              "capital": "2750000.00",
+              "paid": "0.00",
+              "contributed": "2250000.00",
+              "capital_height_bps": 5500
+            },
+            {
+              "months_elapsed": 225,
+              "at": "2045-10-01",
+              "capital": "3875000.00",
+              "paid": "0.00",
+              "contributed": "3375000.00",
+              "capital_height_bps": 7750
+            },
+            {
+              "months_elapsed": 300,
+              "at": "2052-01-01",
+              "capital": "5000000.00",
+              "paid": "0.00",
+              "contributed": "4500000.00",
+              "capital_height_bps": 10000
+            },
+            {
+              "months_elapsed": 301,
+              "at": "2052-02-01",
+              "capital": "4979166.67",
+              "paid": "20833.33",
+              "contributed": "4500000.00",
+              "capital_height_bps": 9958
+            },
+            {
+              "months_elapsed": 360,
+              "at": "2057-01-01",
+              "capital": "3750000.20",
+              "paid": "1249999.80",
+              "contributed": "4500000.00",
+              "capital_height_bps": 7500
+            },
+            {
+              "months_elapsed": 420,
+              "at": "2062-01-01",
+              "capital": "2500000.40",
+              "paid": "2499999.60",
+              "contributed": "4500000.00",
+              "capital_height_bps": 5000
+            },
+            {
+              "months_elapsed": 480,
+              "at": "2067-01-01",
+              "capital": "1250000.60",
+              "paid": "3749999.40",
+              "contributed": "4500000.00",
+              "capital_height_bps": 2500
+            },
+            {
+              "months_elapsed": 540,
+              "at": "2072-01-01",
+              "capital": "0.80",
+              "paid": "4999999.20",
+              "contributed": "4500000.00",
+              "capital_height_bps": 0
+            }
+          ]
+        }
       },
       "bond": {
         "projected_capital": "5000000.00",
@@ -120,38 +230,93 @@ window.PENSION_DEMO = {
         "capital_shortfall": "1150000.00",
         "monthly_income_shortfall": "4791.67",
         "capital_progress_percent": 84,
-        "milestones": [
-          {
-            "year": 2027,
-            "capital": "500000.00",
-            "progress_percent": 6
-          },
-          {
-            "year": 2032,
-            "capital": "1610000.00",
-            "progress_percent": 22
-          },
-          {
-            "year": 2037,
-            "capital": "2720000.00",
-            "progress_percent": 37
-          },
-          {
-            "year": 2042,
-            "capital": "3830000.00",
-            "progress_percent": 53
-          },
-          {
-            "year": 2047,
-            "capital": "4940000.00",
-            "progress_percent": 68
-          },
-          {
-            "year": 2052,
-            "capital": "6050000.00",
-            "progress_percent": 84
-          }
-        ]
+        "money_path": {
+          "total_contributions": "5550000.00",
+          "total_payouts": "6049999.20",
+          "remaining_capital": "0.80",
+          "points": [
+            {
+              "months_elapsed": 0,
+              "at": "2027-01-01",
+              "capital": "500000.00",
+              "paid": "0.00",
+              "contributed": "0.00",
+              "capital_height_bps": 826
+            },
+            {
+              "months_elapsed": 75,
+              "at": "2033-04-01",
+              "capital": "1887500.00",
+              "paid": "0.00",
+              "contributed": "1387500.00",
+              "capital_height_bps": 3119
+            },
+            {
+              "months_elapsed": 150,
+              "at": "2039-07-01",
+              "capital": "3275000.00",
+              "paid": "0.00",
+              "contributed": "2775000.00",
+              "capital_height_bps": 5413
+            },
+            {
+              "months_elapsed": 225,
+              "at": "2045-10-01",
+              "capital": "4662500.00",
+              "paid": "0.00",
+              "contributed": "4162500.00",
+              "capital_height_bps": 7706
+            },
+            {
+              "months_elapsed": 300,
+              "at": "2052-01-01",
+              "capital": "6050000.00",
+              "paid": "0.00",
+              "contributed": "5550000.00",
+              "capital_height_bps": 10000
+            },
+            {
+              "months_elapsed": 301,
+              "at": "2052-02-01",
+              "capital": "6024791.67",
+              "paid": "25208.33",
+              "contributed": "5550000.00",
+              "capital_height_bps": 9958
+            },
+            {
+              "months_elapsed": 360,
+              "at": "2057-01-01",
+              "capital": "4537500.20",
+              "paid": "1512499.80",
+              "contributed": "5550000.00",
+              "capital_height_bps": 7500
+            },
+            {
+              "months_elapsed": 420,
+              "at": "2062-01-01",
+              "capital": "3025000.40",
+              "paid": "3024999.60",
+              "contributed": "5550000.00",
+              "capital_height_bps": 5000
+            },
+            {
+              "months_elapsed": 480,
+              "at": "2067-01-01",
+              "capital": "1512500.60",
+              "paid": "4537499.40",
+              "contributed": "5550000.00",
+              "capital_height_bps": 2500
+            },
+            {
+              "months_elapsed": 540,
+              "at": "2072-01-01",
+              "capital": "0.80",
+              "paid": "6049999.20",
+              "contributed": "5550000.00",
+              "capital_height_bps": 0
+            }
+          ]
+        }
       },
       "bond": {
         "projected_capital": "6050000.00",
@@ -171,38 +336,93 @@ window.PENSION_DEMO = {
         "capital_shortfall": "0.00",
         "monthly_income_shortfall": "0.00",
         "capital_progress_percent": 100,
-        "milestones": [
-          {
-            "year": 2027,
-            "capital": "500000.00",
-            "progress_percent": 6
-          },
-          {
-            "year": 2032,
-            "capital": "1840000.40",
-            "progress_percent": 25
-          },
-          {
-            "year": 2037,
-            "capital": "3180000.80",
-            "progress_percent": 44
-          },
-          {
-            "year": 2042,
-            "capital": "4520001.20",
-            "progress_percent": 62
-          },
-          {
-            "year": 2047,
-            "capital": "5860001.60",
-            "progress_percent": 81
-          },
-          {
-            "year": 2052,
-            "capital": "7200002.00",
-            "progress_percent": 100
-          }
-        ]
+        "money_path": {
+          "total_contributions": "6700002.00",
+          "total_payouts": "7200000.00",
+          "remaining_capital": "2.00",
+          "points": [
+            {
+              "months_elapsed": 0,
+              "at": "2027-01-01",
+              "capital": "500000.00",
+              "paid": "0.00",
+              "contributed": "0.00",
+              "capital_height_bps": 694
+            },
+            {
+              "months_elapsed": 75,
+              "at": "2033-04-01",
+              "capital": "2175000.50",
+              "paid": "0.00",
+              "contributed": "1675000.50",
+              "capital_height_bps": 3020
+            },
+            {
+              "months_elapsed": 150,
+              "at": "2039-07-01",
+              "capital": "3850001.00",
+              "paid": "0.00",
+              "contributed": "3350001.00",
+              "capital_height_bps": 5347
+            },
+            {
+              "months_elapsed": 225,
+              "at": "2045-10-01",
+              "capital": "5525001.50",
+              "paid": "0.00",
+              "contributed": "5025001.50",
+              "capital_height_bps": 7673
+            },
+            {
+              "months_elapsed": 300,
+              "at": "2052-01-01",
+              "capital": "7200002.00",
+              "paid": "0.00",
+              "contributed": "6700002.00",
+              "capital_height_bps": 10000
+            },
+            {
+              "months_elapsed": 301,
+              "at": "2052-02-01",
+              "capital": "7170002.00",
+              "paid": "30000.00",
+              "contributed": "6700002.00",
+              "capital_height_bps": 9958
+            },
+            {
+              "months_elapsed": 360,
+              "at": "2057-01-01",
+              "capital": "5400002.00",
+              "paid": "1800000.00",
+              "contributed": "6700002.00",
+              "capital_height_bps": 7500
+            },
+            {
+              "months_elapsed": 420,
+              "at": "2062-01-01",
+              "capital": "3600002.00",
+              "paid": "3600000.00",
+              "contributed": "6700002.00",
+              "capital_height_bps": 5000
+            },
+            {
+              "months_elapsed": 480,
+              "at": "2067-01-01",
+              "capital": "1800002.00",
+              "paid": "5400000.00",
+              "contributed": "6700002.00",
+              "capital_height_bps": 2500
+            },
+            {
+              "months_elapsed": 540,
+              "at": "2072-01-01",
+              "capital": "2.00",
+              "paid": "7200000.00",
+              "contributed": "6700002.00",
+              "capital_height_bps": 0
+            }
+          ]
+        }
       },
       "bond": {
         "projected_capital": "7200002.00",
@@ -222,38 +442,93 @@ window.PENSION_DEMO = {
         "capital_shortfall": "0.00",
         "monthly_income_shortfall": "0.00",
         "capital_progress_percent": 100,
-        "milestones": [
-          {
-            "year": 2027,
-            "capital": "500000.00",
-            "progress_percent": 6
-          },
-          {
-            "year": 2032,
-            "capital": "2000000.00",
-            "progress_percent": 27
-          },
-          {
-            "year": 2037,
-            "capital": "3500000.00",
-            "progress_percent": 48
-          },
-          {
-            "year": 2042,
-            "capital": "5000000.00",
-            "progress_percent": 69
-          },
-          {
-            "year": 2047,
-            "capital": "6500000.00",
-            "progress_percent": 90
-          },
-          {
-            "year": 2052,
-            "capital": "8000000.00",
-            "progress_percent": 100
-          }
-        ]
+        "money_path": {
+          "total_contributions": "7500000.00",
+          "total_payouts": "7999999.20",
+          "remaining_capital": "0.80",
+          "points": [
+            {
+              "months_elapsed": 0,
+              "at": "2027-01-01",
+              "capital": "500000.00",
+              "paid": "0.00",
+              "contributed": "0.00",
+              "capital_height_bps": 625
+            },
+            {
+              "months_elapsed": 75,
+              "at": "2033-04-01",
+              "capital": "2375000.00",
+              "paid": "0.00",
+              "contributed": "1875000.00",
+              "capital_height_bps": 2968
+            },
+            {
+              "months_elapsed": 150,
+              "at": "2039-07-01",
+              "capital": "4250000.00",
+              "paid": "0.00",
+              "contributed": "3750000.00",
+              "capital_height_bps": 5312
+            },
+            {
+              "months_elapsed": 225,
+              "at": "2045-10-01",
+              "capital": "6125000.00",
+              "paid": "0.00",
+              "contributed": "5625000.00",
+              "capital_height_bps": 7656
+            },
+            {
+              "months_elapsed": 300,
+              "at": "2052-01-01",
+              "capital": "8000000.00",
+              "paid": "0.00",
+              "contributed": "7500000.00",
+              "capital_height_bps": 10000
+            },
+            {
+              "months_elapsed": 301,
+              "at": "2052-02-01",
+              "capital": "7966666.67",
+              "paid": "33333.33",
+              "contributed": "7500000.00",
+              "capital_height_bps": 9958
+            },
+            {
+              "months_elapsed": 360,
+              "at": "2057-01-01",
+              "capital": "6000000.20",
+              "paid": "1999999.80",
+              "contributed": "7500000.00",
+              "capital_height_bps": 7500
+            },
+            {
+              "months_elapsed": 420,
+              "at": "2062-01-01",
+              "capital": "4000000.40",
+              "paid": "3999999.60",
+              "contributed": "7500000.00",
+              "capital_height_bps": 5000
+            },
+            {
+              "months_elapsed": 480,
+              "at": "2067-01-01",
+              "capital": "2000000.60",
+              "paid": "5999999.40",
+              "contributed": "7500000.00",
+              "capital_height_bps": 2500
+            },
+            {
+              "months_elapsed": 540,
+              "at": "2072-01-01",
+              "capital": "0.80",
+              "paid": "7999999.20",
+              "contributed": "7500000.00",
+              "capital_height_bps": 0
+            }
+          ]
+        }
       },
       "bond": {
         "projected_capital": "8000000.00",

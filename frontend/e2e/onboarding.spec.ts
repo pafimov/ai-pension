@@ -224,14 +224,27 @@ for (const { name, viewport, isMobile } of viewports) {
         capital_shortfall: '2200000.00',
         capital_progress_percent: 69,
         monthly_income_shortfall: '9166.67',
+        money_path: {
+          total_contributions: '4500000.00',
+          total_payouts: '4999999.20',
+          remaining_capital: '0.80',
+        },
       });
       const resultHeading = page.getByRole('heading', { name: 'Ваш план', level: 1 });
       await expect(resultHeading).toBeFocused();
       await expect(page.getByText(/^20\s833,33\s₽$/).first()).toBeVisible();
       await expect(page.getByText(/^30\s000\s₽$/).first()).toBeVisible();
       await expect(page.getByText(/^не хватает в месяц$/i)).toBeVisible();
-      await expect(page.getByText(/^20 лет$/)).toBeVisible();
-      await expect(page.getByText(/^25 лет$/)).toBeVisible();
+      await expect(page.locator('.result-timeline').getByText(/^20 лет$/)).toBeVisible();
+      await expect(page.locator('.result-timeline').getByText(/^25 лет$/)).toBeVisible();
+      const moneyPath = page.getByRole('region', { name: 'Что будет с накоплениями' });
+      await expect(moneyPath.getByText(/^5\s000\s000\s₽$/).first()).toBeVisible();
+      await expect(moneyPath.getByText(/4\s999\s999,20\s₽/).first()).toBeVisible();
+      await expect(moneyPath.getByText(/0,80\s₽/).first()).toBeVisible();
+      const dateSelect = moneyPath.getByLabel('Контрольная дата', { exact: true });
+      await dateSelect.selectOption('301');
+      await expect(moneyPath.getByText(/^4\s979\s166,67\s₽$/)).toBeVisible();
+      await expectNoOverflow(page, viewport.width);
       await expect(page.getByRole('button', { name: 'Изменить взнос', exact: true })).toHaveClass(
         'action',
       );
@@ -270,6 +283,7 @@ for (const { name, viewport, isMobile } of viewports) {
         projected_monthly_income: '27083.33',
       });
       await expect(resultHeading).toBeVisible();
+      await expect(moneyPath.getByText(/^6\s500\s000\s₽$/).first()).toBeVisible();
       await expectNoOverflow(page, viewport.width);
       await page.getByRole('button', { name: 'Изменить взнос', exact: true }).click();
       await contribution.fill('25000');
@@ -314,6 +328,9 @@ for (const { name, viewport, isMobile } of viewports) {
         await expect(page.getByText(/Нужно добавить сейчас 30\s000\s₽/)).toBeVisible();
         await expect(page.getByText('Взнос в месяц для цели', { exact: true })).toHaveCount(0);
         await expect(page.getByText(/В расчёт входят только стартовые накопления/)).toBeVisible();
+        const path = page.getByRole('region', { name: 'Что будет с накоплениями' });
+        await path.getByLabel('Контрольная дата', { exact: true }).selectOption('1');
+        await expect(path.getByText(/^82\s500\s₽$/)).toBeVisible();
         await expectNoOverflow(page, viewport.width);
         const changeSavings = page.getByRole('button', {
           name: 'Изменить накопления',

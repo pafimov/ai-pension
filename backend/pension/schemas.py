@@ -141,6 +141,22 @@ class OnboardingBudget(Schema):
     monthly_budget: str
 
 
+class MoneyPathPoint(Schema):
+    months_elapsed: Annotated[int, Field(ge=0, le=2400)]
+    at: date
+    capital: str
+    paid: str
+    contributed: str
+    capital_height_bps: Annotated[int, Field(ge=0, le=10000)]
+
+
+class MoneyPath(Schema):
+    total_contributions: str
+    total_payouts: str
+    remaining_capital: str
+    points: Annotated[list[MoneyPathPoint], Field(min_length=2, max_length=10)]
+
+
 class OnboardingPreview(Schema):
     monthly_budget: str | None
     as_of: date
@@ -152,6 +168,7 @@ class OnboardingPreview(Schema):
     capital_shortfall: str
     monthly_income_shortfall: str
     capital_progress_percent: int
+    money_path: MoneyPath
 
 
 class Error(Schema):

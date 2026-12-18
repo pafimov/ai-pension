@@ -178,6 +178,35 @@ export interface components {
             /** Monthly Expenses */
             monthly_expenses: string;
         };
+        /** MoneyPath */
+        MoneyPath: {
+            /** Total Contributions */
+            total_contributions: string;
+            /** Total Payouts */
+            total_payouts: string;
+            /** Remaining Capital */
+            remaining_capital: string;
+            /** Points */
+            points: components["schemas"]["MoneyPathPoint"][];
+        };
+        /** MoneyPathPoint */
+        MoneyPathPoint: {
+            /** Months Elapsed */
+            months_elapsed: number;
+            /**
+             * At
+             * Format: date
+             */
+            at: string;
+            /** Capital */
+            capital: string;
+            /** Paid */
+            paid: string;
+            /** Contributed */
+            contributed: string;
+            /** Capital Height Bps */
+            capital_height_bps: number;
+        };
         /** OnboardingPreview */
         OnboardingPreview: {
             /** Monthly Budget */
@@ -203,6 +232,7 @@ export interface components {
             monthly_income_shortfall: string;
             /** Capital Progress Percent */
             capital_progress_percent: number;
+            money_path: components["schemas"]["MoneyPath"];
         };
         /** OnboardingPreviewInput */
         OnboardingPreviewInput: {

@@ -2,6 +2,7 @@ import { durationMonths, exceedsAmount, formatDuration, formatMoney, formatMonth
 import type { Answers } from './answers';
 import type { OnboardingPreview } from '../../shared/api/client';
 import type { ReactNode } from 'react';
+import { MoneyPath } from './MoneyPath';
 
 export function Result({
   answers,
@@ -33,7 +34,7 @@ export function Result({
     <div className="result-overview">
       <div className="result-hero">
         <div>
-          <p>Ориентир ежемесячной выплаты из накоплений</p>
+          <p>Ориентир выплаты из накоплений в месяц</p>
           <strong className="result-hero-value">
             {formatMoney(result.projected_monthly_income)}
           </strong>
@@ -88,6 +89,7 @@ export function Result({
           Выплаты начинаются в этом месяце. В расчёт входят только стартовые накопления.
         </p>
       )}
+      <MoneyPath result={result} answers={answers} />
       {actions}
       <div className="result-progress">
         <div className="result-progress-label">
@@ -122,10 +124,7 @@ export function Result({
           )}
         </dl>
       </div>
-      <p className="plan-assumptions">
-        Предварительный ориентир при доходности 0%, без учёта инфляции, налогов на инвестиции,
-        вычетов и выплат СФР. С каждой выплатой капитал уменьшается.
-      </p>
+      <p className="plan-assumptions">В этой оценке не учитываются налоги, вычеты и выплаты СФР.</p>
       <details className="calculation-note">
         <summary>Как это рассчитано</summary>
         <dl className="result-formulas">

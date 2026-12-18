@@ -136,15 +136,11 @@
           <button type="button" class="quiet" id="save-plan">Сохранить пример</button>
         </aside>
       </div>
-      <figure class="trajectory">
-        <figcaption><h2>Как будут расти накопления</h2><p>Доля необходимого капитала каждые пять лет.</p></figcaption>
-        <div class="milestones" id="milestones"></div>
-        <p class="support">Оценка при нулевой доходности и неизменных ценах. С начала выплат накопленный капитал будет постепенно расходоваться.</p>
-      </figure>
+      <figure class="trajectory" id="result-money-path"></figure>
       <div class="secondary-section">
         <div>
-          <h2>Как проверить надёжность выплат</h2>
-          <p>Отдельный учебный сценарий с облигациями показывает, что произойдёт при пропуске одной выплаты по бумаге. У этой модели другие условия и требуемый капитал.</p>
+          <h2>Как могут работать облигации</h2>
+          <p>Это отдельный учебный сценарий с другим требуемым капиталом. Выплаты идут из купонов и резерва. Возврат номинала учитывается отдельно.</p>
         </div>
         <button type="button" class="secondary" data-go="calendar">Проверить календарь</button>
       </div>
@@ -238,6 +234,7 @@
           <button type="button" id="account-calendar" class="quiet">Проверить выплаты</button>
         </aside>
       </div>
+      <figure class="trajectory" id="account-money-path"></figure>
       <p class="support">Кабинет показывает учебные входы и рассчитанный прогноз. Здесь нет подключённого брокерского счёта.</p>
       <div class="actions"><button type="button" class="quiet" data-go="home">На главную</button></div>
     </section>
@@ -248,6 +245,10 @@
       <div class="actions"><button type="button" class="primary" data-back>Назад</button></div>
     </section>
   </main>
+
+  <template id="money-flow-chart-template">
+    <svg class="money-flow-curve" viewBox="0 0 720 180" preserveAspectRatio="none" aria-hidden="true"></svg>
+  </template>
 
   <footer class="footer">
     <div class="shell footer-layout"><span>Личная пенсия</span>

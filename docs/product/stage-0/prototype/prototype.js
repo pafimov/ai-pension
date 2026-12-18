@@ -57,6 +57,135 @@ function syncOptions() {
   }
 }
 
+const chartTemplate = byId("money-flow-chart-template").content.firstElementChild;
+function chartElement(tag, attributes) {
+  const node = document.createElementNS(chartTemplate.namespaceURI, tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  return node;
+}
+
+function renderMoneyPath(figure, choice) {
+  const preview = choice.preview;
+  const path = preview.money_path;
+  const first = path.points[0];
+  const peak = path.points.find((point) => point.months_elapsed === demo.accumulation_months);
+  const last = path.points[path.points.length - 1];
+  const title = element("h2", "", "Что будет с накоплениями");
+  title.id = figure.id + "-title";
+  figure.setAttribute("aria-labelledby", title.id);
+  const caption = element("figcaption");
+  caption.append(title, element("p", "",
+    "До начала выплат вы пополняете капитал взносами. Затем в течение 20 лет получаете "
+    + money(preview.projected_monthly_income)
+    + " в месяц из этой суммы. Капитал уменьшается."
+  ));
+
+  // The server provides money values and normalized heights. Only display
+  // coordinates are computed here, on one common timeline and height scale.
+  const width = 720;
+  const top = 7;
+  const bottom = 173;
+  const x = (point) => width * point.months_elapsed / last.months_elapsed;
+  const y = (point) => bottom - (bottom - top) * point.capital_height_bps / 10000;
+  const coordinate = (point) => x(point).toFixed(2) + "," + y(point).toFixed(2);
+  const divide = x(peak).toFixed(2);
+  const svg = chartTemplate.cloneNode(false);
+  svg.append(
+    chartElement("line", { class: "flow-gridline", x1: 0, x2: width, y1: top, y2: top }),
+    chartElement("line", { class: "flow-gridline", x1: 0, x2: width, y1: bottom, y2: bottom })
+  );
+  const parts = [
+    { points: path.points.filter((point) => point.months_elapsed <= demo.accumulation_months), phase: "saving" },
+    { points: path.points.filter((point) => point.months_elapsed >= demo.accumulation_months), phase: "payout" },
+  ];
+  for (const { points, phase } of parts) {
+    const line = points.map(coordinate).join(" ");
+    const area = x(points[0]).toFixed(2) + "," + bottom + " "
+      + line + " " + x(points[points.length - 1]).toFixed(2) + "," + bottom;
+    svg.append(chartElement("polygon", {
+      class: "flow-area flow-" + phase,
+      points: area,
+    }));
+    svg.append(chartElement("polyline", {
+      class: "flow-line flow-" + phase,
+      points: line,
+      "data-phase": phase,
+      "vector-effect": "non-scaling-stroke",
+    }));
+  }
+  svg.append(chartElement("line", {
+    class: "flow-divider", x1: divide, x2: divide, y1: top, y2: bottom,
+    "vector-effect": "non-scaling-stroke",
+  }));
+  for (const point of [first, peak, last]) {
+    svg.append(chartElement("circle", {
+      class: "flow-point",
+      cx: x(point).toFixed(2),
+      cy: y(point).toFixed(2),
+      r: "3.5",
+      "vector-effect": "non-scaling-stroke",
+    }));
+  }
+
+  const plot = element("div", "money-flow-plot");
+  plot.setAttribute("aria-hidden", "true");
+  const phases = element("div", "money-flow-phases");
+  phases.append(
+    element("span", "flow-saving-label", "25 лет · Взносы"),
+    element("span", "flow-payout-label", "20 лет · Выплаты")
+  );
+  const scale = element("div", "money-flow-scale");
+  scale.append(element("span", "", money(peak.capital)), element("span", "", "0 ₽"));
+  const dates = element("div", "money-flow-dates");
+  dates.append(
+    element("span", "", first.at.slice(0, 4)),
+    element("strong", "", peak.at.slice(0, 4)),
+    element("span", "", last.at.slice(0, 4))
+  );
+  plot.append(phases, scale, svg, dates);
+
+  const checkpoints = element("dl", "money-flow-checkpoints");
+  const facts = [
+    {
+      label: "Уже накоплено",
+      point: first,
+      value: first.capital,
+      note: "На начало примера.",
+    },
+    {
+      label: "К началу выплат",
+      point: peak,
+      value: peak.capital,
+      note: "Добавлено взносами " + money(path.total_contributions) + ".",
+    },
+    {
+      label: "После последней выплаты",
+      point: last,
+      value: path.remaining_capital,
+      note: "Всего выплачено " + money(path.total_payouts) + ".",
+    },
+  ];
+  for (const fact of facts) {
+    const row = element("div", "money-flow-checkpoint");
+    row.append(
+      element("dt", "", fact.label),
+      element("dd", "money-flow-amount", money(fact.value)),
+      element("dd", "money-flow-date", monthAndYear(fact.point.at)),
+      element("dd", "money-flow-note", fact.note)
+    );
+    checkpoints.append(row);
+  }
+  const rounding = path.remaining_capital === "0.00"
+    ? "После последней выплаты накопления будут израсходованы."
+    : "Остаток получился из-за округления ежемесячной выплаты вниз до копейки.";
+  figure.replaceChildren(
+    caption,
+    plot,
+    checkpoints,
+    element("p", "support", rounding + " Доход от инвестиций и рост цен в расчёте не учтены.")
+  );
+}
+
 function renderResult() {
   const choice = choices.get(choiceKey);
   const preview = choice.preview;
@@ -79,16 +208,7 @@ function renderResult() {
   byId("save-plan").className = hasGap ? "quiet" : "primary";
   byId("result").querySelector('[data-go="contribution"]').className = hasGap ? "primary" : "secondary";
 
-  const rows = preview.milestones.map((point) => {
-    const row = element("div", "milestone");
-    const bar = element("progress");
-    bar.max = 100;
-    bar.value = Math.min(100, point.progress_percent);
-    bar.setAttribute("aria-label", point.year + ": " + money(point.capital));
-    row.append(element("span", "", String(point.year)), bar, element("strong", "", money(point.capital)));
-    return row;
-  });
-  byId("milestones").replaceChildren(...rows);
+  renderMoneyPath(byId("result-money-path"), choice);
 }
 
 function renderYears(calendar, selectedYear) {
@@ -161,6 +281,7 @@ function renderAccount() {
   setText("account-contribution", money(saved.contribution));
   setText("account-capital", money(saved.preview.projected_capital));
   setText("account-income", money(saved.preview.projected_monthly_income));
+  renderMoneyPath(byId("account-money-path"), saved);
 }
 
 function display(nextView) {

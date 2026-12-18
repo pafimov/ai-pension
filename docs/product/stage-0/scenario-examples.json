@@ -282,7 +282,94 @@
         "required_monthly_contribution": "10000.00",
         "capital_shortfall": "24000.00",
         "monthly_income_shortfall": "2000.00",
-        "capital_progress_percent": 80
+        "capital_progress_percent": 80,
+        "money_path": {
+          "total_contributions": "96000.00",
+          "total_payouts": "96000.00",
+          "remaining_capital": "0.00",
+          "points": [
+            {
+              "months_elapsed": 0,
+              "at": "2026-01-01",
+              "capital": "0.00",
+              "paid": "0.00",
+              "contributed": "0.00",
+              "capital_height_bps": 0
+            },
+            {
+              "months_elapsed": 3,
+              "at": "2026-04-01",
+              "capital": "24000.00",
+              "paid": "0.00",
+              "contributed": "24000.00",
+              "capital_height_bps": 2500
+            },
+            {
+              "months_elapsed": 6,
+              "at": "2026-07-01",
+              "capital": "48000.00",
+              "paid": "0.00",
+              "contributed": "48000.00",
+              "capital_height_bps": 5000
+            },
+            {
+              "months_elapsed": 9,
+              "at": "2026-10-01",
+              "capital": "72000.00",
+              "paid": "0.00",
+              "contributed": "72000.00",
+              "capital_height_bps": 7500
+            },
+            {
+              "months_elapsed": 12,
+              "at": "2027-01-01",
+              "capital": "96000.00",
+              "paid": "0.00",
+              "contributed": "96000.00",
+              "capital_height_bps": 10000
+            },
+            {
+              "months_elapsed": 13,
+              "at": "2027-02-01",
+              "capital": "88000.00",
+              "paid": "8000.00",
+              "contributed": "96000.00",
+              "capital_height_bps": 9166
+            },
+            {
+              "months_elapsed": 15,
+              "at": "2027-04-01",
+              "capital": "72000.00",
+              "paid": "24000.00",
+              "contributed": "96000.00",
+              "capital_height_bps": 7500
+            },
+            {
+              "months_elapsed": 18,
+              "at": "2027-07-01",
+              "capital": "48000.00",
+              "paid": "48000.00",
+              "contributed": "96000.00",
+              "capital_height_bps": 5000
+            },
+            {
+              "months_elapsed": 21,
+              "at": "2027-10-01",
+              "capital": "24000.00",
+              "paid": "72000.00",
+              "contributed": "96000.00",
+              "capital_height_bps": 2500
+            },
+            {
+              "months_elapsed": 24,
+              "at": "2028-01-01",
+              "capital": "0.00",
+              "paid": "96000.00",
+              "contributed": "96000.00",
+              "capital_height_bps": 0
+            }
+          ]
+        }
       }
     },
     "direct": {
@@ -306,7 +393,94 @@
         "required_monthly_contribution": "10000.00",
         "capital_shortfall": "24000.00",
         "monthly_income_shortfall": "2000.00",
-        "capital_progress_percent": 80
+        "capital_progress_percent": 80,
+        "money_path": {
+          "total_contributions": "96000.00",
+          "total_payouts": "96000.00",
+          "remaining_capital": "0.00",
+          "points": [
+            {
+              "months_elapsed": 0,
+              "at": "2026-01-01",
+              "capital": "0.00",
+              "paid": "0.00",
+              "contributed": "0.00",
+              "capital_height_bps": 0
+            },
+            {
+              "months_elapsed": 3,
+              "at": "2026-04-01",
+              "capital": "24000.00",
+              "paid": "0.00",
+              "contributed": "24000.00",
+              "capital_height_bps": 2500
+            },
+            {
+              "months_elapsed": 6,
+              "at": "2026-07-01",
+              "capital": "48000.00",
+              "paid": "0.00",
+              "contributed": "48000.00",
+              "capital_height_bps": 5000
+            },
+            {
+              "months_elapsed": 9,
+              "at": "2026-10-01",
+              "capital": "72000.00",
+              "paid": "0.00",
+              "contributed": "72000.00",
+              "capital_height_bps": 7500
+            },
+            {
+              "months_elapsed": 12,
+              "at": "2027-01-01",
+              "capital": "96000.00",
+              "paid": "0.00",
+              "contributed": "96000.00",
+              "capital_height_bps": 10000
+            },
+            {
+              "months_elapsed": 13,
+              "at": "2027-02-01",
+              "capital": "88000.00",
+              "paid": "8000.00",
+              "contributed": "96000.00",
+              "capital_height_bps": 9166
+            },
+            {
+              "months_elapsed": 15,
+              "at": "2027-04-01",
+              "capital": "72000.00",
+              "paid": "24000.00",
+              "contributed": "96000.00",
+              "capital_height_bps": 7500
+            },
+            {
+              "months_elapsed": 18,
+              "at": "2027-07-01",
+              "capital": "48000.00",
+              "paid": "48000.00",
+              "contributed": "96000.00",
+              "capital_height_bps": 5000
+            },
+            {
+              "months_elapsed": 21,
+              "at": "2027-10-01",
+              "capital": "24000.00",
+              "paid": "72000.00",
+              "contributed": "96000.00",
+              "capital_height_bps": 2500
+            },
+            {
+              "months_elapsed": 24,
+              "at": "2028-01-01",
+              "capital": "0.00",
+              "paid": "96000.00",
+              "contributed": "96000.00",
+              "capital_height_bps": 0
+            }
+          ]
+        }
       }
     }
   }

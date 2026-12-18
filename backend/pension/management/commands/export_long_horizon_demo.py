@@ -7,7 +7,7 @@ from pathlib import Path
 from django.core.management.base import BaseCommand
 
 from pension.domain.calendar import CalendarResult
-from pension.domain.capital import ZERO, capital_plan
+from pension.domain.capital import ZERO
 from pension.domain.scenario import calculate_scenario
 from pension.long_horizon_example import INPUTS, LIMITS, PAYOUT_END, SKIPPED_COUPON, SNAPSHOT
 from pension.onboarding import build_preview
@@ -20,30 +20,6 @@ ACCUMULATION_MONTHS += INPUTS.payout_start.month - INPUTS.as_of.month
 
 def _money(value: Decimal) -> str:
     return f"{value:.2f}"
-
-
-def _progress(capital: Decimal, required: Decimal) -> int:
-    return int(min(Decimal(100), capital * 100 / required))
-
-
-def _milestones(contribution: Decimal, required: Decimal) -> list[dict]:
-    points = []
-    for months in range(0, ACCUMULATION_MONTHS + 1, 60):
-        plan = capital_plan(
-            required=required,
-            initial=INPUTS.initial_capital,
-            contribution=contribution,
-            months=months,
-            monthly_rate=INPUTS.monthly_accumulation_rate,
-        )
-        points.append(
-            {
-                "year": INPUTS.as_of.year + months // 12,
-                "capital": _money(plan.available_capital),
-                "progress_percent": _progress(plan.available_capital, required),
-            }
-        )
-    return points
 
 
 def _choice(contribution: Decimal) -> dict:
@@ -62,7 +38,6 @@ def _choice(contribution: Decimal) -> dict:
     bond = calculate_scenario(
         replace(INPUTS, monthly_contribution=contribution), SNAPSHOT, limits=LIMITS
     )
-    required = Decimal(preview.required_capital)
     return {
         "key": _money(contribution),
         "contribution": _money(contribution),
@@ -74,7 +49,7 @@ def _choice(contribution: Decimal) -> dict:
             "capital_shortfall": preview.capital_shortfall,
             "monthly_income_shortfall": preview.monthly_income_shortfall,
             "capital_progress_percent": preview.capital_progress_percent,
-            "milestones": _milestones(contribution, required),
+            "money_path": preview.money_path.model_dump(mode="json"),
         },
         "bond": {
             "projected_capital": _money(bond.accumulation.available_capital),

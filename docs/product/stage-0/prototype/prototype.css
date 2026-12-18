@@ -108,11 +108,31 @@ input[type=radio] { accent-color: var(--accent); width: 18px; height: 18px; marg
 .decision .quiet { text-align: center; }
 .trajectory, .coverage-figure { margin-top: 26px; padding: clamp(20px, 3vw, 32px); background: white; border: 1px solid var(--line); border-radius: 10px; }
 .trajectory figcaption p, .coverage-figure figcaption p { color: var(--muted); font-size: 14px; margin-top: 5px; }
-.milestones { display: grid; gap: 11px; margin-top: 22px; }
-.milestone { display: grid; grid-template-columns: 55px minmax(0, 1fr) minmax(110px, auto); gap: 12px; align-items: center; min-width: 0; font-size: 14px; }
-.milestone:last-child { font-weight: 700; }
-.milestone strong { text-align: right; overflow-wrap: anywhere; }
-.milestone progress { height: 12px; }
+.money-flow-plot { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: stretch; gap: 6px 12px; margin-top: 24px; }
+.money-flow-phases, .money-flow-dates { grid-column: 2; display: grid; grid-template-columns: 25fr 20fr; gap: 0; }
+.money-flow-phases { color: var(--muted); font-size: 13px; font-weight: 650; }
+.money-flow-phases span { min-width: 0; padding-bottom: 5px; border-bottom: 3px solid; }
+.money-flow-phases .flow-saving-label { color: var(--accent-hover); border-color: var(--accent); }
+.money-flow-phases .flow-payout-label { padding-inline-start: 10px; color: #435364; border-color: #64788d; }
+.money-flow-scale { grid-column: 1; grid-row: 2; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; padding-block: 4px; color: var(--muted); text-align: right; font-size: 12px; white-space: nowrap; }
+.money-flow-curve { grid-column: 2; grid-row: 2; display: block; width: 100%; height: clamp(112px, 23vw, 178px); overflow: visible; }
+.flow-gridline { stroke: #cfd7e2; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.flow-divider { stroke: #a4afbd; stroke-dasharray: 4 3; stroke-width: 1; }
+.flow-area.flow-saving { fill: #dce7fa; }
+.flow-area.flow-payout { fill: #e6ebf0; }
+.flow-line { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.flow-line.flow-saving { stroke: var(--accent); }
+.flow-line.flow-payout { stroke: #435364; }
+.flow-point { fill: #fff; stroke: #435364; stroke-width: 1.5; }
+.money-flow-dates { grid-template-columns: 25fr 0 20fr; color: var(--muted); font-size: 12px; }
+.money-flow-dates strong { justify-self: center; color: var(--ink); }
+.money-flow-dates span:last-child { justify-self: end; }
+.money-flow-checkpoints { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; margin-top: 25px; padding-top: 18px; border-top: 1px solid var(--line); }
+.money-flow-checkpoint { min-width: 0; display: grid; align-content: start; gap: 4px; }
+.money-flow-checkpoint dt { color: var(--muted); font-size: 14px; }
+.money-flow-checkpoint dd { margin: 0; overflow-wrap: anywhere; }
+.money-flow-amount { font-size: clamp(21px, 2.7vw, 30px); line-height: 1.2; letter-spacing: -.025em; font-weight: 710; }
+.money-flow-date, .money-flow-note { font-size: 13px; color: var(--muted); }
 .secondary-section { margin-top: 30px; padding-top: 24px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .secondary-section p { color: var(--muted); max-width: 66ch; margin-top: 6px; font-size: 15px; }
 .secondary-section button { flex-shrink: 0; }
@@ -175,6 +195,15 @@ tbody tr:last-child td { border-bottom: none; }
   .scenario-controls { display: grid; gap: 15px; }
   .scenario-summary { text-align: left; }
   .years { grid-template-columns: repeat(10,minmax(0,1fr)); row-gap: 13px; }
+  .money-flow-plot { gap: 5px 8px; margin-top: 18px; }
+  .money-flow-phases, .money-flow-scale, .money-flow-dates { font-size: 11px; }
+  .money-flow-phases .flow-payout-label { padding-inline-start: 5px; }
+  .money-flow-checkpoints { grid-template-columns: minmax(0,1fr); gap: 13px; margin-top: 18px; padding-top: 13px; }
+  .money-flow-checkpoint { grid-template-columns: minmax(0,1fr) auto; gap: 3px 8px; align-items: baseline; }
+  .money-flow-checkpoint + .money-flow-checkpoint { padding-top: 13px; border-top: 1px solid var(--line); }
+  .money-flow-checkpoint dd.money-flow-amount { text-align: right; font-size: 20px; }
+  .money-flow-date { grid-column: 1; }
+  .money-flow-note { grid-column: 1 / -1; }
   .year-meter { height: 55px; gap: 1px; }
   .year-title { align-items: flex-start; }
   .mode-note { font-size: 12px; }
@@ -189,8 +218,8 @@ tbody tr:last-child td { border-bottom: none; }
   .brand { font-size: 16px; }
   .mode-note { white-space: normal; }
   .divided { grid-template-columns: minmax(0,1fr); gap: 14px; }
-  .milestone { grid-template-columns: 42px minmax(0,1fr); gap: 3px 8px; }
-  .milestone strong { grid-column: 2; text-align: left; }
+  .money-flow-checkpoint { grid-template-columns: minmax(0,1fr); }
+  .money-flow-checkpoint dd.money-flow-amount { text-align: left; }
   .facts div { flex-direction: column; gap: 3px; }
   .facts dd { text-align: left; }
   .year-label { font-size: 9px; }

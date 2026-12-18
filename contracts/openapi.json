@@ -643,6 +643,82 @@
         "title": "OnboardingBudgetInput",
         "type": "object"
       },
+      "MoneyPath": {
+        "properties": {
+          "total_contributions": {
+            "title": "Total Contributions",
+            "type": "string"
+          },
+          "total_payouts": {
+            "title": "Total Payouts",
+            "type": "string"
+          },
+          "remaining_capital": {
+            "title": "Remaining Capital",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyPathPoint"
+            },
+            "maxItems": 10,
+            "minItems": 2,
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total_contributions",
+          "total_payouts",
+          "remaining_capital",
+          "points"
+        ],
+        "title": "MoneyPath",
+        "type": "object"
+      },
+      "MoneyPathPoint": {
+        "properties": {
+          "months_elapsed": {
+            "maximum": 2400,
+            "minimum": 0,
+            "title": "Months Elapsed",
+            "type": "integer"
+          },
+          "at": {
+            "format": "date",
+            "title": "At",
+            "type": "string"
+          },
+          "capital": {
+            "title": "Capital",
+            "type": "string"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "string"
+          },
+          "contributed": {
+            "title": "Contributed",
+            "type": "string"
+          },
+          "capital_height_bps": {
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Capital Height Bps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "months_elapsed",
+          "at",
+          "capital",
+          "paid",
+          "contributed",
+          "capital_height_bps"
+        ],
+        "title": "MoneyPathPoint",
+        "type": "object"
+      },
       "OnboardingPreview": {
         "properties": {
           "monthly_budget": {
@@ -699,6 +775,9 @@
           "capital_progress_percent": {
             "title": "Capital Progress Percent",
             "type": "integer"
+          },
+          "money_path": {
+            "$ref": "#/components/schemas/MoneyPath"
           }
         },
         "required": [
@@ -711,7 +790,8 @@
           "required_monthly_contribution",
           "capital_shortfall",
           "monthly_income_shortfall",
-          "capital_progress_percent"
+          "capital_progress_percent",
+          "money_path"
         ],
         "title": "OnboardingPreview",
         "type": "object"
