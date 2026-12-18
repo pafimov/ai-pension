@@ -30,6 +30,7 @@ test('login, persist goal, confirm and reload on desktop and mobile', async ({ p
   await page.getByRole('button', { name: 'Сохранить черновик' }).click();
   const goal = page.getByRole('listitem').filter({ hasText: marker });
   await expect(goal).toBeVisible();
+  await expect(goal).toContainText('10 лет');
   await expect(goal.getByRole('heading', { name: '30 000,50 ₽ в месяц' })).toBeFocused();
   await goal.getByRole('button', { name: 'Подтвердить параметры' }).click();
   await expect(goal.getByText('Подтверждено', { exact: true })).toBeVisible();

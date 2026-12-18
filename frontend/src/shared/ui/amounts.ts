@@ -22,3 +22,26 @@ export function formatMonth(value: string) {
   const monthAndYear = russianMonth.format(new Date(`${value}-01T00:00:00Z`));
   return monthAndYear.replace(/\sг\.$/, '');
 }
+
+function plural(value: number, words: readonly [string, string, string]) {
+  const last = value % 10;
+  const lastTwo = value % 100;
+  const word =
+    lastTwo >= 11 && lastTwo <= 14
+      ? words[2]
+      : last === 1
+        ? words[0]
+        : last >= 2 && last <= 4
+          ? words[1]
+          : words[2];
+  return `${String(value)} ${word}`;
+}
+
+export function formatDuration(months: number) {
+  const years = Math.floor(months / 12);
+  const remainder = months % 12;
+  const parts: string[] = [];
+  if (years) parts.push(plural(years, ['год', 'года', 'лет']));
+  if (remainder || !years) parts.push(plural(remainder, ['месяц', 'месяца', 'месяцев']));
+  return parts.join(' ');
+}

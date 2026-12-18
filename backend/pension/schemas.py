@@ -100,12 +100,21 @@ class OnboardingBudgetInput(Schema):
         return max(Decimal("0"), self.take_home_income - self.monthly_expenses)
 
 
-class OnboardingPreviewInput(Confirmation, OnboardingBudgetInput):
+class OnboardingPreviewInput(Confirmation):
     monthly_income: PositiveMoney
     payout_start: date
     payout_months: PayoutMonths
     initial_capital: Money
     monthly_contribution: Money
+    contribution_mode: Literal["direct"] | None = None
+    take_home_income: Money | None = None
+    monthly_expenses: Money | None = None
+
+    @property
+    def monthly_budget(self) -> Decimal | None:
+        if self.take_home_income is None or self.monthly_expenses is None:
+            return None
+        return max(Decimal("0"), self.take_home_income - self.monthly_expenses)
 
     @field_validator("payout_start", mode="before")
     @classmethod
@@ -116,7 +125,14 @@ class OnboardingPreviewInput(Confirmation, OnboardingBudgetInput):
 
     @model_validator(mode="after")
     def fit_monthly_budget(self):
-        if self.monthly_contribution > self.monthly_budget:
+        if self.contribution_mode == "direct":
+            if self.model_fields_set & {"take_home_income", "monthly_expenses"}:
+                raise ValueError("Для прямого взноса не нужны поля дохода и расходов")
+            return self
+        budget = self.monthly_budget
+        if budget is None:
+            raise ValueError("Укажите доход и расходы или выберите прямой взнос")
+        if self.monthly_contribution > budget:
             raise ValueError("Взнос превышает сумму, которая остаётся после расходов")
         return self
 
@@ -125,7 +141,8 @@ class OnboardingBudget(Schema):
     monthly_budget: str
 
 
-class OnboardingPreview(OnboardingBudget):
+class OnboardingPreview(Schema):
+    monthly_budget: str | None
     as_of: date
     months_to_payout: int
     projected_capital: str
@@ -133,6 +150,8 @@ class OnboardingPreview(OnboardingBudget):
     required_capital: str
     required_monthly_contribution: str | None
     capital_shortfall: str
+    monthly_income_shortfall: str
+    capital_progress_percent: int
 
 
 class Error(Schema):

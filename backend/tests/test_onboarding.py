@@ -58,6 +58,8 @@ def test_guest_gets_preview_without_account_or_storage(guest):
         "required_capital": "120000.00",
         "required_monthly_contribution": "10000.00",
         "capital_shortfall": "24000.00",
+        "monthly_income_shortfall": "2000.00",
+        "capital_progress_percent": 80,
     }
     assert response["Cache-Control"] == "no-store, private"
     assert "sessionid" not in response.cookies
@@ -85,6 +87,44 @@ def test_monthly_income_rounds_down_and_required_contribution_rounds_up(guest):
     assert result["projected_monthly_income"] == "6.50"
     assert result["required_monthly_contribution"] == "3.34"
     assert result["capital_shortfall"] == "7.01"
+
+
+def test_direct_contribution_supports_a_long_horizon_without_budget_disclosure(guest):
+    data = preview_payload(
+        contribution_mode="direct",
+        monthly_income="30000.00",
+        payout_start="2051-12-01",
+        payout_months=240,
+        initial_capital="500000.00",
+        monthly_contribution="15000.00",
+    )
+    del data["take_home_income"]
+    del data["monthly_expenses"]
+    result = post(guest, PREVIEW_URL, data)
+    assert result.status_code == 200
+    assert result.json() == {
+        "monthly_budget": None,
+        "as_of": "2026-12-01",
+        "months_to_payout": 300,
+        "projected_capital": "5000000.00",
+        "projected_monthly_income": "20833.33",
+        "required_capital": "7200000.00",
+        "required_monthly_contribution": "22333.34",
+        "capital_shortfall": "2200000.00",
+        "monthly_income_shortfall": "9166.67",
+        "capital_progress_percent": 69,
+    }
+    assert not Goal.objects.exists()
+    assert not Session.objects.exists()
+
+
+def test_direct_mode_rejects_mixed_or_incomplete_budget_input(guest):
+    assert post(guest, PREVIEW_URL, preview_payload(contribution_mode="direct")).status_code == 422
+    data = preview_payload()
+    del data["monthly_expenses"]
+    assert post(guest, PREVIEW_URL, data).status_code == 422
+    del data["take_home_income"]
+    assert post(guest, PREVIEW_URL, data).status_code == 422
 
 
 @pytest.mark.parametrize(

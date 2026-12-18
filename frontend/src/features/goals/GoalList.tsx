@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../shared/api/client';
 import type { Goal } from '../../shared/api/client';
-import { formatMoney, formatMonth } from '../../shared/ui/amounts';
+import { formatDuration, formatMoney, formatMonth } from '../../shared/ui/amounts';
 import { Feedback } from '../../shared/ui/Feedback';
 export function GoalList({
   user,
@@ -74,7 +74,8 @@ export function GoalList({
                 <div>
                   <dt>Начало и срок выплат</dt>
                   <dd>
-                    {formatMonth(goal.payout_start.slice(0, 7))} · {goal.payout_months} мес.
+                    {formatMonth(goal.payout_start.slice(0, 7))} ·{' '}
+                    {formatDuration(goal.payout_months)}
                   </dd>
                 </div>
                 <div>

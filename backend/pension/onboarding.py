@@ -1,5 +1,5 @@
 from datetime import date
-from decimal import ROUND_DOWN
+from decimal import ROUND_DOWN, Decimal
 
 from pension.domain.capital import CENT, ZERO, capital_plan
 from pension.schemas import OnboardingPreview, OnboardingPreviewInput
@@ -33,10 +33,14 @@ def build_preview(payload: OnboardingPreviewInput, as_of: date) -> OnboardingPre
     return OnboardingPreview(
         as_of=as_of,
         months_to_payout=months,
-        monthly_budget=f"{payload.monthly_budget:.2f}",
+        monthly_budget=f"{payload.monthly_budget:.2f}"
+        if payload.monthly_budget is not None
+        else None,
         projected_capital=f"{plan.available_capital:.2f}",
         projected_monthly_income=f"{monthly_income:.2f}",
         required_capital=f"{required:.2f}",
         required_monthly_contribution=f"{minimum:.2f}" if minimum is not None else None,
         capital_shortfall=f"{plan.shortfall:.2f}",
+        monthly_income_shortfall=f"{max(ZERO, payload.monthly_income - monthly_income):.2f}",
+        capital_progress_percent=int(min(Decimal(100), plan.available_capital * 100 / required)),
     )

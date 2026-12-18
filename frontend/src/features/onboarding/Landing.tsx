@@ -1,5 +1,3 @@
-import morningAtFifty from '../../assets/morning-at-fifty.webp';
-
 export function Landing({
   onStart,
   hasStarted,
@@ -13,52 +11,89 @@ export function Landing({
     <>
       <section className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-copy">
-          <h1 id="landing-title">
-            Сколько откладывать <span>к пенсии?</span>
-          </h1>
-          <div className="landing-intro">
-            <p>
-              Рассчитайте, сколько накопится к началу выплат и каким должен быть взнос, чтобы выйти
-              на желаемую доплату к пенсии.
-            </p>
-            <div className="landing-actions">
-              <button type="button" className="action" onClick={onStart}>
-                {hasStarted ? 'Продолжить план' : 'Составить свой план'}
-                <span aria-hidden="true">→</span>
-              </button>
-              <span>Без регистрации</span>
-            </div>
+          <h1 id="landing-title">Сколько откладывать к&nbsp;пенсии?</h1>
+          <p>
+            Укажите желаемую доплату к пенсии, накопления и срок. Вы увидите, сколько нужно накопить
+            и каким должен быть ежемесячный взнос.
+          </p>
+          <div className="landing-actions">
+            <button type="button" className="action" onClick={onStart}>
+              {hasStarted ? 'Продолжить план' : 'Составить свой план'}
+            </button>
+            <span>Без регистрации</span>
           </div>
         </div>
-        <div className="hero-art">
-          <img src={morningAtFifty} alt="" width="1536" height="1024" fetchPriority="high" />
-        </div>
-      </section>
-      <section className="landing-guide" aria-labelledby="guide-title">
-        <h2 id="guide-title">От цели к плану</h2>
-        <div className="guide-grid">
-          <article>
-            <span className="guide-icon guide-icon-goal" aria-hidden="true" />
-            <h3>Определите нужную доплату</h3>
-            <p>Оцените, сколько понадобится из накоплений сверх пенсии и других доходов.</p>
-          </article>
-          <article>
-            <span className="guide-icon guide-icon-budget" aria-hidden="true" />
-            <h3>Сверьте взнос с бюджетом</h3>
+
+        <figure className="landing-example">
+          <figcaption className="example-caption">Пример расчёта</figcaption>
+          <div className="example-income">
+            <span>Желаемая доплата</span>
             <p>
-              Посмотрите, на сколько хватит накоплений и как изменится план, если увеличить взнос
-              или отложить начало выплат.
+              <strong>30&nbsp;000&nbsp;₽</strong> в месяц
             </p>
-          </article>
-          <article>
-            <span className="guide-icon guide-icon-plan" aria-hidden="true" />
-            <h3>Узнайте, как устроен ИИС-3</h3>
-            <p>Какие есть вычеты и когда можно забрать деньги со счёта.</p>
-            <button type="button" className="text-button guide-link" onClick={onGuide}>
-              Налоги и ИИС-3 <span aria-hidden="true">→</span>
-            </button>
-          </article>
-        </div>
+          </div>
+
+          <div className="example-timeline">
+            <p className="visually-hidden">
+              С 35 до 60 лет накопление, с 60 до 80 лет выплаты из накоплений.
+            </p>
+            <div className="example-timeline-labels" aria-hidden="true">
+              <div>
+                <span>Накопление</span>
+                <strong>25 лет</strong>
+              </div>
+              <div>
+                <span>Выплаты</span>
+                <strong>20 лет</strong>
+              </div>
+            </div>
+            <div className="example-timeline-track" aria-hidden="true">
+              <span />
+              <span />
+            </div>
+            <div className="example-timeline-ages" aria-hidden="true">
+              <span>35 лет</span>
+              <span>60 лет</span>
+              <span>80 лет</span>
+            </div>
+          </div>
+
+          <dl className="example-metrics">
+            <div>
+              <dt>Капитал для цели</dt>
+              <dd>7,2 млн ₽</dd>
+            </div>
+            <div>
+              <dt>Прогноз накоплений</dt>
+              <dd>5 млн ₽</dd>
+            </div>
+          </dl>
+          <p className="example-assumptions">
+            Начальные накопления 500&nbsp;000&nbsp;₽, взнос 15&nbsp;000&nbsp;₽ в месяц. В этом
+            примере доходность 0%, цены неизменны.
+          </p>
+        </figure>
+      </section>
+
+      <section className="landing-guide" aria-labelledby="guide-title">
+        <h2 id="guide-title">Как это работает</h2>
+        <ol className="guide-grid">
+          <li>
+            <h3>Определите цель</h3>
+            <p>Выберите, когда начать выплаты и сколько получать из личных накоплений.</p>
+          </li>
+          <li>
+            <h3>Укажите свои возможности</h3>
+            <p>Внесите сумму уже накопленного и посильный взнос.</p>
+          </li>
+          <li>
+            <h3>Посмотрите план</h3>
+            <p>Сравните прогноз с целью. При необходимости измените взнос или срок.</p>
+          </li>
+        </ol>
+        <button type="button" className="text-button guide-link" onClick={onGuide}>
+          Налоги и ИИС-3
+        </button>
       </section>
     </>
   );

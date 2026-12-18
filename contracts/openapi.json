@@ -646,8 +646,15 @@
       "OnboardingPreview": {
         "properties": {
           "monthly_budget": {
-            "title": "Monthly Budget",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Budget"
           },
           "as_of": {
             "format": "date",
@@ -684,6 +691,14 @@
           "capital_shortfall": {
             "title": "Capital Shortfall",
             "type": "string"
+          },
+          "monthly_income_shortfall": {
+            "title": "Monthly Income Shortfall",
+            "type": "string"
+          },
+          "capital_progress_percent": {
+            "title": "Capital Progress Percent",
+            "type": "integer"
           }
         },
         "required": [
@@ -694,7 +709,9 @@
           "projected_monthly_income",
           "required_capital",
           "required_monthly_contribution",
-          "capital_shortfall"
+          "capital_shortfall",
+          "monthly_income_shortfall",
+          "capital_progress_percent"
         ],
         "title": "OnboardingPreview",
         "type": "object"
@@ -702,16 +719,6 @@
       "OnboardingPreviewInput": {
         "additionalProperties": false,
         "properties": {
-          "take_home_income": {
-            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
-            "title": "Take Home Income",
-            "type": "string"
-          },
-          "monthly_expenses": {
-            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
-            "title": "Monthly Expenses",
-            "type": "string"
-          },
           "confirmed": {
             "const": true,
             "title": "Confirmed",
@@ -742,11 +749,45 @@
             "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
             "title": "Monthly Contribution",
             "type": "string"
+          },
+          "contribution_mode": {
+            "anyOf": [
+              {
+                "const": "direct",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution Mode"
+          },
+          "take_home_income": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take Home Income"
+          },
+          "monthly_expenses": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Expenses"
           }
         },
         "required": [
-          "take_home_income",
-          "monthly_expenses",
           "confirmed",
           "monthly_income",
           "payout_start",

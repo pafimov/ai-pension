@@ -12,7 +12,7 @@ PUBLIC_FILES = (
     PROTOTYPE / "index.html",
     PROTOTYPE / "prototype.css",
     PROTOTYPE / "prototype.js",
-    Path("frontend/src/assets/morning-at-fifty.webp"),
+    PROTOTYPE / "data.js",
 )
 
 

@@ -1,226 +1,249 @@
 "use strict";
 
-const examples = {
-  "8000": {
-    contribution: "8 000 ₽",
-    capital: "96 000 ₽",
-    gap: "24 000 ₽",
-    description: "Если откладывать по 8 000 ₽, к январю 2027 не хватит 24 000 ₽.",
-    cabinet: "При выбранном взносе к январю не хватает 24 000 ₽. В календаре можно проверить, как будут идти выплаты, если накопить нужную сумму.",
-  },
-  "10000": {
-    contribution: "10 000 ₽",
-    capital: "120 000 ₽",
-    gap: "0 ₽",
-    description: "С выбранным взносом к январю 2027 накопится вся нужная сумма.",
-    cabinet: "По прогнозу к январю накопится вся нужная сумма. Откройте календарь, чтобы проверить, что будет при пропуске купона.",
-  },
-  "0": {
-    contribution: "0 ₽",
-    capital: "0 ₽",
-    gap: "120 000 ₽",
-    description: "При нулевом взносе к январю 2027 не хватит всей нужной суммы.",
-    cabinet: "При выбранном взносе накоплений в этом примере пока не будет. Откройте календарь, чтобы увидеть, для чего нужны 120 000 ₽.",
-  },
-};
-
-const calendars = {
-  base: {
-    status: "В январе выплату покрывает резерв. В феврале хватает купонов.",
-    coverage: "2 из 2 месяцев",
-    gap: "0 ₽",
-    payment: "Выплата 10 000 ₽",
-    coupon: "20 000 ₽",
-    reserve: "10 000 ₽",
-  },
-  missed: {
-    status: "В феврале не хватает 10 000 ₽. Купон пропущен, а резерв израсходовали в январе.",
-    coverage: "1 из 2 месяцев",
-    gap: "10 000 ₽",
-    payment: "Выплата 0 ₽",
-    coupon: "0 ₽",
-    reserve: "0 ₽",
-  },
-};
-
+const demo = window.PENSION_DEMO;
+const byId = (id) => document.getElementById(id);
+const setText = (id, value) => { byId(id).textContent = value; };
 const screens = [...document.querySelectorAll(".screen")];
-const monthly = document.getElementById("monthly");
-const choices = [...document.querySelectorAll("[data-amount]")];
-const scenarioOptions = [...document.querySelectorAll("input[name='scenario']")];
-const visit = performance.timeOrigin;
+const choiceOrder = ["15000.00", "18500.00", "22333.34", "25000.00", "0.00"];
+const choices = new Map(demo.choices.map((choice) => [choice.key, choice]));
+const monthFormatter = new Intl.DateTimeFormat("ru-RU", { month: "long", timeZone: "UTC" });
+const monthYearFormatter = new Intl.DateTimeFormat("ru-RU", {
+  month: "long", year: "numeric", timeZone: "UTC",
+});
 
-let contribution = "8000";
-let savedContribution = null;
-let view = { visit, name: "home" };
+let choiceKey = choiceOrder[0];
+let savedChoice = null;
+const visit = crypto.randomUUID();
+let view = { visit, name: "home", scenario: "base" };
 
-function setText(id, value) {
-  document.getElementById(id).textContent = value;
+function money(amount) {
+  const [whole, cents] = amount.split(".");
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f")
+    + (cents === "00" ? "" : "," + cents) + "\u00a0₽";
 }
 
-function clearError() {
-  setText("monthly-error", "");
-  monthly.removeAttribute("aria-invalid");
-  monthly.setAttribute("aria-describedby", "monthly-help");
+function monthName(value) {
+  return monthFormatter.format(new Date(value + "T00:00:00Z"));
 }
 
-function contributionKey() {
-  return monthly.value.trim().replace(/₽$/u, "").replace(/\s/gu, "").replace(/[,.]00$/u, "");
+function monthAndYear(value) {
+  return monthYearFormatter.format(new Date(value + "T00:00:00Z")).replace(/\sг\.$/, "");
 }
 
-function updateInput() {
-  clearError();
-  const amount = contributionKey();
-  for (const button of choices) {
-    button.setAttribute("aria-pressed", String(button.dataset.amount === amount));
+function element(tag, className, value) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (value !== undefined) node.textContent = value;
+  return node;
+}
+
+function renderOptions() {
+  const inputs = byId("amounts");
+  for (const key of choiceOrder) {
+    const label = element("label");
+    const radio = element("input");
+    radio.type = "radio";
+    radio.name = "contribution";
+    radio.value = key;
+    radio.checked = key === choiceKey;
+    label.append(radio, element("span", "", money(choices.get(key).contribution)));
+    inputs.append(label);
   }
 }
 
-function fillContribution(amount) {
-  monthly.value = examples[amount].contribution.replace(/ ₽$/u, "");
-  updateInput();
+function syncOptions() {
+  for (const input of document.querySelectorAll('input[name="contribution"]')) {
+    input.checked = input.value === choiceKey;
+  }
 }
 
-function updateAccount() {
-  const example = examples[savedContribution];
-  setText("account-summary", example.cabinet);
-  setText("account-contribution", example.contribution);
-  setText("account-capital", example.capital);
+function renderResult() {
+  const choice = choices.get(choiceKey);
+  const preview = choice.preview;
+  const hasGap = preview.capital_shortfall !== "0.00";
+
+  setText("result-income", money(preview.projected_monthly_income));
+  setText("result-project", money(preview.projected_capital));
+  setText("result-required", money(preview.required_capital));
+  setText("result-needed", money(preview.required_monthly_contribution));
+  setText("result-contribution", money(choice.contribution));
+  byId("result-progress").value = Math.min(100, preview.capital_progress_percent);
+  byId("result-progress").setAttribute("aria-label", "Покрытие цели: " + Math.min(100, preview.capital_progress_percent) + "%");
+
+  setText("result-status", hasGap
+    ? "К началу выплат не хватает " + money(preview.capital_shortfall) + "."
+    : "При этом взносе накоплений хватает на выбранную доплату.");
+  setText("result-explanation", hasGap
+    ? "При выбранном взносе будущая доплата ниже цели на " + money(preview.monthly_income_shortfall) + " в месяц."
+    : "Цель покрыта в рамках допущений примера.");
+  byId("save-plan").className = hasGap ? "quiet" : "primary";
+  byId("result").querySelector('[data-go="contribution"]').className = hasGap ? "primary" : "secondary";
+
+  const rows = preview.milestones.map((point) => {
+    const row = element("div", "milestone");
+    const bar = element("progress");
+    bar.max = 100;
+    bar.value = Math.min(100, point.progress_percent);
+    bar.setAttribute("aria-label", point.year + ": " + money(point.capital));
+    row.append(element("span", "", String(point.year)), bar, element("strong", "", money(point.capital)));
+    return row;
+  });
+  byId("milestones").replaceChildren(...rows);
+}
+
+function renderYears(calendar, selectedYear) {
+  const bars = calendar.years.map((year, index) => {
+    const column = element("div", "year");
+    if (year.year === selectedYear) column.classList.add("selected");
+    column.setAttribute("role", "img");
+    column.setAttribute("aria-label", year.year + ": покрыто " + year.covered_months + " месяцев из 12");
+    const meter = element("div", "year-meter");
+    meter.setAttribute("aria-hidden", "true");
+    for (const month of year.months) {
+      meter.append(element("div", month.shortfall === "0.00" ? "month-segment" : "month-segment missed"));
+    }
+    const showLabel = index === 0 || index === calendar.years.length - 1 || index % 4 === 3;
+    const label = element("span", "year-label", showLabel ? String(year.year) : "");
+    column.append(meter, label);
+    return column;
+  });
+  byId("calendar-years").replaceChildren(...bars);
+}
+
+function renderMonthRows(year) {
+  setText("detail-year", String(year.year));
+  setText("year-summary", "Покрыто " + year.covered_months + " из 12 месяцев.");
+  const rows = year.months.map((month) => {
+    const row = element("tr");
+    const header = element("th", "", monthName(month.month));
+    header.scope = "row";
+    row.append(header);
+    for (const field of ["net_coupon", "reserve_used", "payout", "shortfall", "ending_reserve", "principal"]) {
+      const cell = element("td", "", money(month[field]));
+      if (field === "shortfall" && month[field] !== "0.00") cell.className = "deficit";
+      row.append(cell);
+    }
+    return row;
+  });
+  byId("month-rows").replaceChildren(...rows);
+}
+
+function renderCalendar() {
+  const choice = choices.get(choiceKey).bond;
+  const stressed = view.scenario === "stress";
+  const calendar = demo.bond[stressed ? "stress" : "base"];
+  const firstYear = calendar.years[0].year;
+  const yearSelect = byId("year-select");
+  const selectedYear = Number(yearSelect.value) || firstYear;
+
+  setText("bond-required", money(choice.required_capital));
+  setText("bond-reserve", money(demo.bond.opening_reserve));
+  setText("bond-condition", choice.capital_shortfall === "0.00"
+    ? "При выбранном взносе этого капитала в модели хватает."
+    : "При выбранном взносе до этого капитала не хватает " + money(choice.capital_shortfall) + ".");
+  setText("coverage", calendar.covered_months + " из " + demo.payout_months + " месяцев");
+  setText("calendar-status", stressed
+    ? "Купон в марте пропущен. В апреле денег из резерва хватает только на часть выплаты, в мае резерв пуст. С июня выплаты восстановлены."
+    : "Резерв закрывает месяцы между купонами. По всем 20 годам выплаты покрыты.");
+  setText("first-deficit", calendar.first_deficit_month ? monthAndYear(calendar.first_deficit_month) : "Нехватки нет");
+  setText("max-deficit", money(calendar.max_monthly_shortfall));
+  setText("terminal-capital", money(calendar.terminal_capital));
+  for (const option of document.querySelectorAll('input[name="scenario"]')) {
+    option.checked = option.value === view.scenario;
+  }
+  renderYears(calendar, selectedYear);
+  const year = calendar.years.find((item) => item.year === selectedYear) ?? calendar.years[0];
+  renderMonthRows(year);
+}
+
+function renderAccount() {
+  const saved = choices.get(savedChoice);
+  setText("account-contribution", money(saved.contribution));
+  setText("account-capital", money(saved.preview.projected_capital));
+  setText("account-income", money(saved.preview.projected_monthly_income));
 }
 
 function display(nextView) {
   view = nextView;
-  const target = document.getElementById(view.name);
-  if (view.name === "account") updateAccount();
-  if (view.name === "calendar") {
-    const inAccount = view.from === "account";
-    setText("calendar-context", inAccount ? "Сохранённый план · Учебный расчёт" : "Учебный расчёт");
-    setText("calendar-back", inAccount ? "В кабинет" : "К результату");
-    document.getElementById("save-plan").hidden = inAccount;
-    document.getElementById("save-note").hidden = inAccount;
-    for (const option of scenarioOptions) {
-      option.checked = option.value === view.scenario;
-    }
-    renderCalendar(view.scenario);
+  if (view.name === "account" && savedChoice === null) {
+    view = { visit, name: "home", scenario: "base" };
+    history.replaceState(view, "");
   }
-  for (const screen of screens) {
-    screen.hidden = screen !== target;
-  }
-  const title = target.querySelector("h1");
-  document.title = title.textContent + " · Личная пенсия";
-  title.focus({ preventScroll: true });
+
+  if (view.name === "result") renderResult();
+  if (view.name === "calendar") renderCalendar();
+  if (view.name === "account") renderAccount();
+
+  const target = byId(view.name);
+  for (const screen of screens) screen.hidden = screen !== target;
+  const heading = target.querySelector("h1");
+  document.title = heading.textContent + " · Личная пенсия";
+  heading.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
 
 function show(name) {
   if (view.name === name) return;
-  const nextView = { visit, name, from: view.name, scenario: "base" };
+  const nextView = { visit, name, scenario: "base" };
   history.pushState(nextView, "");
   display(nextView);
 }
 
-function renderContribution() {
-  const example = examples[contribution];
-  setText("review-contribution", example.contribution);
-  setText("result-contribution", example.contribution);
-  setText("result-capital", example.capital);
-  setText("result-gap", example.gap);
-  setText("result-description", example.description);
-}
-
-function renderCalendar(name) {
-  const data = calendars[name];
-  setText("scenario-status", data.status);
-  setText("months-covered", data.coverage);
-  setText("largest-gap", data.gap);
-  setText("february-payment", data.payment);
-  setText("february-coupon", data.coupon);
-  setText("february-reserve", data.reserve);
-  setText("february-gap", data.gap);
-  document.getElementById("scenario-status").classList.toggle("stress", name === "missed");
+function openSavedScreen(name) {
+  choiceKey = savedChoice;
+  syncOptions();
+  show(name);
 }
 
 history.scrollRestoration = "manual";
 history.replaceState(view, "");
-
+document.querySelector(".skip").addEventListener("click", (event) => {
+  event.preventDefault();
+  byId("content").focus();
+});
 window.addEventListener("popstate", ({ state }) => {
-  if (state?.visit === visit) {
+  if (state?.visit === visit && screens.some((screen) => screen.id === state.name)) {
     display(state);
   } else {
-    const home = { visit, name: "home" };
-    history.replaceState(home, "");
-    display(home);
+    view = { visit, name: "home", scenario: "base" };
+    history.replaceState(view, "");
+    display(view);
   }
 });
 
-document.querySelector(".skip").addEventListener("click", (event) => {
-  event.preventDefault();
-  document.getElementById("content").focus();
-});
-
 for (const button of document.querySelectorAll("[data-go]")) {
-  button.addEventListener("click", () => {
-    const destination = button.dataset.go;
-    if (destination === "contribution") updateInput();
-    show(destination);
-  });
+  button.addEventListener("click", () => show(button.dataset.go));
 }
-
 for (const button of document.querySelectorAll("[data-back]")) {
   button.addEventListener("click", () => history.back());
 }
 
-for (const button of choices) {
-  button.addEventListener("click", () => {
-    fillContribution(button.dataset.amount);
-  });
+renderOptions();
+for (const year of demo.bond.base.years) {
+  const option = element("option", "", String(year.year));
+  option.value = String(year.year);
+  byId("year-select").append(option);
 }
 
-monthly.addEventListener("input", updateInput);
-
-document.getElementById("contribution-form").addEventListener("submit", (event) => {
+byId("contribution-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  const amount = contributionKey();
-  if (!Object.hasOwn(examples, amount)) {
-    setText(
-      "monthly-error",
-      amount ? "Для учебного примера выберите 8 000 ₽, 10 000 ₽ или 0 ₽." : "Укажите взнос. Если пока откладывать нечего, укажите 0 ₽.",
-    );
-    monthly.setAttribute("aria-invalid", "true");
-    monthly.setAttribute("aria-describedby", "monthly-help monthly-error");
-    monthly.focus();
-    return;
-  }
-  contribution = amount;
-  updateInput();
-  renderContribution();
-  show("review");
+  const selected = document.querySelector('input[name="contribution"]:checked');
+  choiceKey = selected.value;
+  show("result");
 });
-
-for (const option of scenarioOptions) {
+for (const option of document.querySelectorAll('input[name="scenario"]')) {
   option.addEventListener("change", () => {
     view = { ...view, scenario: option.value };
     history.replaceState(view, "");
-    renderCalendar(view.scenario);
+    renderCalendar();
   });
 }
-
-document.getElementById("edit-contribution").addEventListener("click", () => {
-  fillContribution(contribution);
-  show("contribution");
-});
-
-document.getElementById("save-plan").addEventListener("click", () => {
-  savedContribution = contribution;
-  document.getElementById("open-account").hidden = false;
-  document.getElementById("unavailable-account").hidden = false;
+byId("year-select").addEventListener("change", renderCalendar);
+byId("save-plan").addEventListener("click", () => {
+  savedChoice = choiceKey;
+  byId("open-account").hidden = false;
   show("account");
 });
-
-document.getElementById("account-calendar").addEventListener("click", () => show("calendar"));
-document.getElementById("check-zero").addEventListener("click", () => {
-  fillContribution("0");
-  show("contribution");
-});
-
-renderContribution();
-renderCalendar("base");
+byId("account-result").addEventListener("click", () => openSavedScreen("result"));
+byId("account-calendar").addEventListener("click", () => openSavedScreen("calendar"));
+byId("qa-controls").hidden = new URLSearchParams(location.search).get("qa") !== "1";

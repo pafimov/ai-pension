@@ -181,7 +181,7 @@ export interface components {
         /** OnboardingPreview */
         OnboardingPreview: {
             /** Monthly Budget */
-            monthly_budget: string;
+            monthly_budget: string | null;
             /**
              * As Of
              * Format: date
@@ -199,13 +199,13 @@ export interface components {
             required_monthly_contribution: string | null;
             /** Capital Shortfall */
             capital_shortfall: string;
+            /** Monthly Income Shortfall */
+            monthly_income_shortfall: string;
+            /** Capital Progress Percent */
+            capital_progress_percent: number;
         };
         /** OnboardingPreviewInput */
         OnboardingPreviewInput: {
-            /** Take Home Income */
-            take_home_income: string;
-            /** Monthly Expenses */
-            monthly_expenses: string;
             /**
              * Confirmed
              * @constant
@@ -224,6 +224,12 @@ export interface components {
             initial_capital: string;
             /** Monthly Contribution */
             monthly_contribution: string;
+            /** Contribution Mode */
+            contribution_mode?: "direct" | null;
+            /** Take Home Income */
+            take_home_income?: string | null;
+            /** Monthly Expenses */
+            monthly_expenses?: string | null;
         };
     };
     responses: never;

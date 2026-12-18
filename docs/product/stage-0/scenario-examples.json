@@ -280,7 +280,9 @@
         "projected_monthly_income": "8000.00",
         "required_capital": "120000.00",
         "required_monthly_contribution": "10000.00",
-        "capital_shortfall": "24000.00"
+        "capital_shortfall": "24000.00",
+        "monthly_income_shortfall": "2000.00",
+        "capital_progress_percent": 80
       }
     },
     "direct": {
@@ -302,7 +304,9 @@
         "projected_monthly_income": "8000.00",
         "required_capital": "120000.00",
         "required_monthly_contribution": "10000.00",
-        "capital_shortfall": "24000.00"
+        "capital_shortfall": "24000.00",
+        "monthly_income_shortfall": "2000.00",
+        "capital_progress_percent": 80
       }
     }
   }
