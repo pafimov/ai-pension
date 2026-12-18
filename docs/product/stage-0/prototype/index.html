@@ -110,39 +110,47 @@
       <div class="page-heading">
         <div>
           <h1 id="result-title" tabindex="-1">Ваш план</h1>
-          <p class="lead">Начало выплат в январе 2052 года, на 20 лет.</p>
         </div>
       </div>
-      <div class="result-grid">
+      <div class="result-answer">
         <div class="result-primary">
-          <div class="small-label">Сколько сможете получать из накоплений</div>
+          <div class="small-label">Личная пенсия из накоплений</div>
           <div class="number-line"><strong class="big" id="result-income"></strong><span>в месяц</span></div>
-          <p class="support estimate-basis">Без дохода от вложений и роста цен.</p>
-          <div class="target-line"><span>Желаемая доплата</span><strong>30 000 ₽</strong></div>
-          <progress class="goal-progress" id="result-progress" max="100" aria-label="Доля необходимого капитала"></progress>
-          <div class="divided">
-            <div><span class="small-label">Накопится</span><strong id="result-project"></strong></div>
-            <div><span class="small-label">Нужно накопить</span><strong id="result-required"></strong></div>
-          </div>
-          <p id="result-status" class="outcome"></p>
+          <p class="support">В сегодняшних рублях при неизменных ценах и нулевой доходности.</p>
+          <dl class="result-terms">
+            <div><dt>Начало выплат</dt><dd id="result-start"></dd></div>
+            <div><dt>Срок выплат</dt><dd>20 лет</dd></div>
+            <div><dt>Цель в месяц</dt><dd id="result-target"></dd></div>
+          </dl>
+          <p id="result-explanation" class="outcome"></p>
         </div>
-        <aside class="decision">
-          <h2>Что можно изменить</h2>
-          <span class="small-label">Взнос для цели в месяц</span>
-          <strong id="result-needed" class="decision-value"></strong>
-          <p>Ваш взнос <strong id="result-contribution"></strong> в месяц.</p>
-          <p id="result-explanation"></p>
-          <button type="button" class="primary" data-go="contribution">Проверить другой взнос</button>
-          <button type="button" class="quiet" id="save-plan">Сохранить пример</button>
-        </aside>
+        <div class="result-next">
+          <dl class="result-contributions">
+            <div><dt>Ваш взнос в месяц</dt><dd id="result-current"></dd></div>
+            <div><dt>Для цели в месяц</dt><dd id="result-needed"></dd></div>
+          </dl>
+          <div class="actions">
+            <button type="button" class="primary" data-go="contribution">Проверить другой взнос</button>
+            <button type="button" class="quiet" id="save-plan">Сохранить пример</button>
+          </div>
+        </div>
       </div>
       <figure class="trajectory" id="result-money-path"></figure>
+      <details class="result-capital">
+        <summary>Сколько нужно накопить</summary>
+        <progress class="goal-progress" id="result-progress" max="100" aria-label="Доля необходимого капитала"></progress>
+        <div class="divided">
+          <div><span class="small-label">Накопится</span><strong id="result-project"></strong></div>
+          <div><span class="small-label">Нужно накопить</span><strong id="result-required"></strong></div>
+        </div>
+        <p id="result-status" class="outcome"></p>
+      </details>
       <div class="secondary-section">
         <div>
           <h2>Как могут работать облигации</h2>
           <p>Это отдельный учебный сценарий с другим требуемым капиталом. Выплаты идут из купонов и резерва. Возврат номинала учитывается отдельно.</p>
         </div>
-        <button type="button" class="secondary" data-go="calendar">Проверить календарь</button>
+        <a class="calendar-link" href="#calendar" data-go="calendar">Проверить календарь</a>
       </div>
     </section>
 

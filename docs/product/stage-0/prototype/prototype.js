@@ -13,8 +13,10 @@ const monthYearFormatter = new Intl.DateTimeFormat("ru-RU", {
 
 let choiceKey = choiceOrder[0];
 let savedChoice = null;
+let resultMonth = demo.accumulation_months;
 const visit = crypto.randomUUID();
-let view = { visit, name: "home", scenario: "base" };
+const directCalendar = location.hash === "#calendar";
+let view = { visit, name: directCalendar ? "result" : "home", scenario: "base" };
 
 function money(amount) {
   const [whole, cents] = amount.split(".");
@@ -64,9 +66,112 @@ function chartElement(tag, attributes) {
   return node;
 }
 
+const dateAmounts = [
+  ["Остаток", "capital"],
+  ["Всего внесено", "contributed"],
+  ["Всего выплачено", "paid"],
+];
+
+function renderDateTable(points) {
+  const details = element("details", "money-flow-table");
+  const scroll = element("div", "table-wrap");
+  const table = element("table");
+  table.setAttribute("aria-label", "Накопления по контрольным датам");
+  const header = table.createTHead().insertRow();
+  for (const label of ["Дата", ...dateAmounts.map(([title]) => title)]) {
+    const column = element("th", "", label);
+    column.scope = "col";
+    header.append(column);
+  }
+  const body = table.createTBody();
+  for (const point of points) {
+    const row = body.insertRow();
+    const date = element("th", "", monthAndYear(point.at));
+    date.scope = "row";
+    row.append(date);
+    for (const [, field] of dateAmounts) row.insertCell().textContent = money(point[field]);
+  }
+  scroll.tabIndex = 0;
+  scroll.setAttribute("role", "region");
+  scroll.setAttribute("aria-label", "Таблица сумм по датам");
+  scroll.append(table);
+  details.append(element("summary", "", "Все контрольные даты"), scroll);
+  return details;
+}
+
+function renderDateExplorer(points, markPoint) {
+  const explorer = element("div", "money-flow-explorer");
+  const control = element("div", "money-flow-control");
+  const label = element("label", "", "Контрольная дата");
+  label.htmlFor = "result-date";
+  const select = element("select");
+  select.id = "result-date";
+  const hint = element("p", "support", "Суммы на начало выбранного месяца.");
+  hint.id = "result-date-hint";
+  select.setAttribute("aria-describedby", hint.id);
+  for (const point of points) {
+    const option = element("option", "", monthAndYear(point.at));
+    option.value = String(point.months_elapsed);
+    select.append(option);
+  }
+  const dateControls = element("div", "money-flow-date-controls");
+  const previous = element("button", "secondary", "‹");
+  const next = element("button", "secondary", "›");
+  previous.type = next.type = "button";
+  previous.setAttribute("aria-label", "Предыдущая дата");
+  next.setAttribute("aria-label", "Следующая дата");
+  dateControls.append(select, previous, next);
+  control.append(label, dateControls, hint);
+
+  const inspection = element("div", "money-flow-inspection");
+  inspection.setAttribute("aria-live", "polite");
+  inspection.setAttribute("aria-atomic", "true");
+  const amounts = element("dl");
+  const values = dateAmounts.map(([title]) => {
+    const row = element("div");
+    const value = element("dd");
+    row.append(element("dt", "", title), value);
+    amounts.append(row);
+    return value;
+  });
+  const note = element("p", "support");
+  inspection.append(amounts, note);
+
+  let pointIndex = Math.max(0, points.findIndex((point) => point.months_elapsed === resultMonth));
+  function showPoint(index) {
+    const point = points[index];
+    if (!point) return;
+    pointIndex = index;
+    resultMonth = point.months_elapsed;
+    select.value = String(resultMonth);
+    previous.setAttribute("aria-disabled", String(index === 0));
+    next.setAttribute("aria-disabled", String(index === points.length - 1));
+    for (const [index, [, field]] of dateAmounts.entries()) {
+      values[index].textContent = money(point[field]);
+    }
+    note.textContent = index === points.length - 1
+      ? point.capital === "0.00"
+        ? "Все выплаты завершились."
+        : "Все выплаты завершились. Остаток связан с округлением выплат до копейки."
+      : resultMonth === demo.accumulation_months
+        ? "Начало выплат. Первая выплата ещё впереди."
+        : "";
+    note.hidden = note.textContent === "";
+    markPoint(point);
+  }
+
+  select.addEventListener("change", () => showPoint(select.selectedIndex));
+  previous.addEventListener("click", () => showPoint(pointIndex - 1));
+  next.addEventListener("click", () => showPoint(pointIndex + 1));
+  showPoint(pointIndex);
+  explorer.append(control, inspection);
+  return explorer;
+}
+
 function renderMoneyPath(figure, choice) {
   const preview = choice.preview;
   const path = preview.money_path;
+  const isResult = figure.id === "result-money-path";
   const first = path.points[0];
   const peak = path.points.find((point) => point.months_elapsed === demo.accumulation_months);
   const last = path.points[path.points.length - 1];
@@ -74,11 +179,10 @@ function renderMoneyPath(figure, choice) {
   title.id = figure.id + "-title";
   figure.setAttribute("aria-labelledby", title.id);
   const caption = element("figcaption");
-  caption.append(title, element("p", "",
-    "До начала выплат вы пополняете капитал взносами. Затем в течение 20 лет получаете "
-    + money(preview.projected_monthly_income)
-    + " в месяц из этой суммы. Капитал уменьшается."
-  ));
+  caption.append(title, element("p", "", isResult
+    ? "До начала выплат взносы пополняют накопления. Потом из них каждый месяц выплачивается личная пенсия."
+    : "До начала выплат вы пополняете капитал взносами. Затем в течение 20 лет получаете "
+      + money(preview.projected_monthly_income) + " в месяц из этой суммы. Капитал уменьшается."));
 
   // The server provides money values and normalized heights. Only display
   // coordinates are computed here, on one common timeline and height scale.
@@ -158,7 +262,11 @@ function renderMoneyPath(figure, choice) {
       value: peak.capital,
       note: "Добавлено взносами " + money(path.total_contributions) + ".",
     },
-    {
+    isResult ? {
+      label: "Пенсия из накоплений",
+      value: preview.projected_monthly_income,
+      note: "В месяц в течение 20 лет.",
+    } : {
       label: "После последней выплаты",
       point: last,
       value: path.remaining_capital,
@@ -167,13 +275,24 @@ function renderMoneyPath(figure, choice) {
   ];
   for (const fact of facts) {
     const row = element("div", "money-flow-checkpoint");
-    row.append(
-      element("dt", "", fact.label),
-      element("dd", "money-flow-amount", money(fact.value)),
-      element("dd", "money-flow-date", monthAndYear(fact.point.at)),
-      element("dd", "money-flow-note", fact.note)
-    );
+    row.append(element("dt", "", fact.label), element("dd", "money-flow-amount", money(fact.value)));
+    if (fact.point) row.append(element("dd", "money-flow-date", monthAndYear(fact.point.at)));
+    row.append(element("dd", "money-flow-note", fact.note));
     checkpoints.append(row);
+  }
+  if (isResult) {
+    const guide = chartElement("line", { class: "flow-selected-line", y1: top, y2: bottom });
+    const marker = chartElement("circle", { class: "flow-selected-point", r: "4.5" });
+    svg.append(guide, marker);
+    const explorer = renderDateExplorer(path.points, (point) => {
+      const month = x(point).toFixed(2);
+      guide.setAttribute("x1", month);
+      guide.setAttribute("x2", month);
+      marker.setAttribute("cx", month);
+      marker.setAttribute("cy", y(point).toFixed(2));
+    });
+    figure.replaceChildren(caption, plot, checkpoints, explorer, renderDateTable(path.points));
+    return;
   }
   const rounding = path.remaining_capital === "0.00"
     ? "После последней выплаты накопления будут израсходованы."
@@ -192,19 +311,21 @@ function renderResult() {
   const hasGap = preview.capital_shortfall !== "0.00";
 
   setText("result-income", money(preview.projected_monthly_income));
+  setText("result-start", monthAndYear(demo.payout_start));
+  setText("result-target", money(demo.target));
   setText("result-project", money(preview.projected_capital));
   setText("result-required", money(preview.required_capital));
   setText("result-needed", money(preview.required_monthly_contribution));
-  setText("result-contribution", money(choice.contribution));
+  setText("result-current", money(choice.contribution));
   byId("result-progress").value = Math.min(100, preview.capital_progress_percent);
   byId("result-progress").setAttribute("aria-label", "Покрытие цели: " + Math.min(100, preview.capital_progress_percent) + "%");
 
   setText("result-status", hasGap
     ? "К началу выплат не хватает " + money(preview.capital_shortfall) + "."
-    : "При этом взносе накоплений хватает на выбранную доплату.");
+    : "При этом взносе накоплений хватает на выбранную пенсию.");
   setText("result-explanation", hasGap
-    ? "При выбранном взносе будущая доплата ниже цели на " + money(preview.monthly_income_shortfall) + " в месяц."
-    : "Цель покрыта в рамках допущений примера.");
+    ? "До цели не хватает " + money(preview.monthly_income_shortfall) + " в месяц."
+    : "При этом взносе цель достигнута.");
   byId("save-plan").className = hasGap ? "quiet" : "primary";
   byId("result").querySelector('[data-go="contribution"]').className = hasGap ? "primary" : "secondary";
 
@@ -285,6 +406,7 @@ function renderAccount() {
 }
 
 function display(nextView) {
+  const returnFromCalendar = view.name === "calendar" && nextView.name === "result";
   view = nextView;
   if (view.name === "account" && savedChoice === null) {
     view = { visit, name: "home", scenario: "base" };
@@ -299,6 +421,10 @@ function display(nextView) {
   for (const screen of screens) screen.hidden = screen !== target;
   const heading = target.querySelector("h1");
   document.title = heading.textContent + " · Личная пенсия";
+  if (returnFromCalendar) {
+    byId("result").querySelector(".calendar-link").focus();
+    return;
+  }
   heading.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
@@ -306,7 +432,7 @@ function display(nextView) {
 function show(name) {
   if (view.name === name) return;
   const nextView = { visit, name, scenario: "base" };
-  history.pushState(nextView, "");
+  history.pushState(nextView, "", name === "calendar" ? "#calendar" : location.pathname + location.search);
   display(nextView);
 }
 
@@ -317,7 +443,7 @@ function openSavedScreen(name) {
 }
 
 history.scrollRestoration = "manual";
-history.replaceState(view, "");
+history.replaceState(view, "", directCalendar ? location.pathname + location.search : "");
 document.querySelector(".skip").addEventListener("click", (event) => {
   event.preventDefault();
   byId("content").focus();
@@ -332,8 +458,14 @@ window.addEventListener("popstate", ({ state }) => {
   }
 });
 
-for (const button of document.querySelectorAll("[data-go]")) {
-  button.addEventListener("click", () => show(button.dataset.go));
+for (const control of document.querySelectorAll("[data-go]")) {
+  control.addEventListener("click", (event) => {
+    if (control instanceof HTMLAnchorElement) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+    }
+    show(control.dataset.go);
+  });
 }
 for (const button of document.querySelectorAll("[data-back]")) {
   button.addEventListener("click", () => history.back());
@@ -368,3 +500,4 @@ byId("save-plan").addEventListener("click", () => {
 byId("account-result").addEventListener("click", () => openSavedScreen("result"));
 byId("account-calendar").addEventListener("click", () => openSavedScreen("calendar"));
 byId("qa-controls").hidden = new URLSearchParams(location.search).get("qa") !== "1";
+if (directCalendar) show("calendar");
