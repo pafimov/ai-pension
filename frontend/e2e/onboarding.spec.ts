@@ -132,9 +132,23 @@ for (const { name, viewport, isMobile } of viewports) {
         (url, message) => isMobile && url.endsWith(previewPath) && message.includes('503'),
       );
       await page.goto('/');
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const landingTitle = 'Личная пенсия в сегодняшних рублях';
+      await expect(page.getByRole('heading', { name: landingTitle, level: 1 })).toBeVisible();
       await expect(
-        page.getByRole('heading', { name: 'Как это работает', exact: true }),
+        page
+          .getByRole('region', { name: landingTitle })
+          .getByText(/доход от вложений после налогов и комиссий должен покрывать инфляцию/i),
+      ).toBeVisible();
+      const example = page.getByRole('figure', { name: 'Учебный пример', exact: true });
+      await expect(example.getByText(/^20\s833,33\s₽(?: в месяц)?$/)).toBeVisible();
+      await expect(example.getByText(/^15\s000\s₽(?: в месяц)?$/)).toBeVisible();
+      await expect(example.getByText(/^22\s333,34\s₽(?: в месяц)?$/)).toBeVisible();
+      const explanation = page.getByRole('region', { name: 'Как это работает', exact: true });
+      await expect(
+        explanation.getByRole('heading', { name: 'Как проверить расчёт', exact: true }),
+      ).toBeVisible();
+      await expect(
+        explanation.getByRole('heading', { name: 'Что происходит с данными', exact: true }),
       ).toBeVisible();
       await expectNoOverflow(page, viewport.width);
 

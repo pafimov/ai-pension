@@ -13,33 +13,40 @@ export function Landing({
     <>
       <section className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-copy">
-          <h1 id="landing-title">Рассчитайте личную пенсию</h1>
+          <h1 id="landing-title">Личная пенсия в сегодняшних рублях</h1>
           <p>
             Узнайте, сколько сможете получать из своих накоплений отдельно от государственной пенсии
-            и какой ежемесячный взнос нужен для вашей цели.
+            и какой взнос нужен для вашей цели.
           </p>
+          <div className="landing-basis">
+            <h2>Что заложено в расчёт</h2>
+            <p>
+              Базовый сценарий предполагает, что накопления сохраняют покупательную способность. Для
+              этого доход от вложений после налогов и комиссий должен покрывать инфляцию. Расчёт
+              использует ваши суммы и сроки.
+            </p>
+          </div>
           <div className="landing-actions">
             <button type="button" className="action" onClick={onStart}>
               {hasStarted ? 'Продолжить план' : 'Составить свой план'}
             </button>
-            <span>Без регистрации</span>
+            <span>Без регистрации и переводов</span>
           </div>
         </div>
 
-        <figure className="landing-example">
-          <figcaption className="example-caption">Пример расчёта</figcaption>
+        <figure className="landing-example" aria-labelledby="landing-example-title">
+          <figcaption className="example-caption" id="landing-example-title">
+            Учебный пример
+          </figcaption>
           <div className="example-income">
-            <span>Цель личной пенсии</span>
+            <span>Расчётная личная пенсия</span>
             <p>
-              <strong>30&nbsp;000&nbsp;₽</strong> в месяц
+              <strong>20&nbsp;833,33&nbsp;₽</strong> в месяц
             </p>
           </div>
 
           <div className="example-timeline">
-            <p className="visually-hidden">
-              С 35 до 60 лет накопление, с 60 до 80 лет выплаты из накоплений.
-            </p>
-            <div className="example-timeline-labels" aria-hidden="true">
+            <div className="example-timeline-labels">
               <div>
                 <span>Накопление</span>
                 <strong>25 лет</strong>
@@ -53,77 +60,123 @@ export function Landing({
               <span />
               <span />
             </div>
-            <div className="example-timeline-ages" aria-hidden="true">
-              <span>35 лет</span>
-              <span>60 лет</span>
-              <span>80 лет</span>
-            </div>
           </div>
 
           <dl className="example-metrics">
             <div>
-              <dt>Капитал для цели</dt>
-              <dd>7,2 млн ₽</dd>
+              <dt>Уже накоплено</dt>
+              <dd>500&nbsp;000&nbsp;₽</dd>
             </div>
             <div>
-              <dt>Накопится при таком взносе</dt>
-              <dd>5 млн ₽</dd>
+              <dt>Взнос в месяц</dt>
+              <dd>15&nbsp;000&nbsp;₽</dd>
+            </div>
+            <div>
+              <dt>Желаемая пенсия в месяц</dt>
+              <dd>30&nbsp;000&nbsp;₽</dd>
+            </div>
+            <div>
+              <dt>Взнос для цели в месяц</dt>
+              <dd>22&nbsp;333,34&nbsp;₽</dd>
             </div>
           </dl>
-          <p className="example-assumptions">
-            Уже накоплено 500&nbsp;000&nbsp;₽, взнос 15&nbsp;000&nbsp;₽ в месяц. Суммы в сегодняшних
-            ценах, без дохода от вложений.
-          </p>
+          <a className="landing-link" href="#landing-calculation-title">
+            Посмотреть, как получились цифры
+          </a>
         </figure>
       </section>
 
       <section className="landing-guide" aria-labelledby="guide-title">
         <h2 id="guide-title">Как это работает</h2>
-        <ol className="guide-grid">
-          <li>
-            <h3>Определите цель</h3>
-            <p>Укажите желаемую пенсию из накоплений, месяц начала и срок выплат.</p>
-          </li>
-          <li>
-            <h3>Укажите свои возможности</h3>
-            <p>Введите текущие накопления и сумму, которую готовы откладывать каждый месяц.</p>
-          </li>
-          <li>
-            <h3>Посмотрите план</h3>
-            <p>
-              Сравните расчётную выплату с целью и проверьте, как на неё повлияет взнос или срок.
-            </p>
-          </li>
-        </ol>
-
         <div className="landing-explainer">
           <section aria-labelledby="landing-calculation-title">
-            <h3 id="landing-calculation-title">Как проверить расчёт</h3>
+            <h3 id="landing-calculation-title" tabIndex={-1}>
+              Как проверить расчёт
+            </h3>
+            <dl className="landing-formulas">
+              <div>
+                <dt>Сколько накопится</dt>
+                <dd>
+                  <span>500 000 ₽ + 300 взносов по 15 000 ₽</span>
+                  <strong>5 000 000 ₽</strong>
+                </dd>
+              </div>
+              <div>
+                <dt>Сколько получится получать</dt>
+                <dd>
+                  <span>5 000 000 ₽ ÷ 240 месяцев</span>
+                  <strong>20 833,33 ₽ в месяц</strong>
+                </dd>
+              </div>
+              <div>
+                <dt>Какой взнос нужен для цели</dt>
+                <dd>
+                  <span>(30 000 ₽ × 240 месяцев − 500 000 ₽) ÷ 300 месяцев</span>
+                  <strong>22 333,34 ₽ в месяц</strong>
+                </dd>
+              </div>
+            </dl>
             <p>
-              Мы прибавляем к накоплениям все взносы и делим итог на число месяцев выплат. В примере
-              выше 500&nbsp;000&nbsp;₽ и 300 взносов по 15&nbsp;000&nbsp;₽ дают 5 млн&nbsp;₽. Если
-              распределить их на 20 лет, получится 20&nbsp;833,33&nbsp;₽ в месяц. Для цели
-              30&nbsp;000&nbsp;₽ умножаем эту сумму на 240 месяцев и получаем 7,2 млн&nbsp;₽.
-            </p>
-            <p>
-              Суммы можно сравнить с вашими расходами сегодня. Для этой оценки считаем, что цены
-              остаются прежними. Доход от вложений в расчёт не входит. На экране результата можно
-              сверить формулы и остаток на выбранную дату.
+              Выплату округляем вниз до копейки. Взнос для цели округляем вверх. В результате можно
+              сверить формулы и остаток на контрольных датах.
             </p>
           </section>
-          <section aria-labelledby="landing-investing-title">
-            <h3 id="landing-investing-title">Что такое ИИС-3 и ОФЗ</h3>
+          <div className="landing-method">
+            <section aria-labelledby="landing-inflation-title">
+              <h3 id="landing-inflation-title">Что значат сегодняшние рубли</h3>
+              <p>
+                30 000 ₽ в сегодняшних рублях означают то, что можно купить на 30 000 ₽ сейчас.
+                Расчёт ведётся в сегодняшних ценах на весь срок. При росте цен тот же результат в
+                покупательной способности получится, если чистый доход от вложений каждый месяц
+                ровно компенсирует рост цен, а фактические взносы и выплаты растут вместе с ценами.
+              </p>
+            </section>
+            <section aria-labelledby="landing-data-title">
+              <h3 id="landing-data-title">Что происходит с данными</h3>
+              <p>
+                Для расчёта достаточно сумм и сроков. Сервер возвращает результат в открытую
+                вкладку. Параметры цели появляются в кабинете после входа и выбора сохранения.
+              </p>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section
+        className="landing-guide landing-investing"
+        aria-labelledby="landing-investing-title"
+      >
+        <div className="landing-investing-intro">
+          <h2 id="landing-investing-title">Как вложения могут учитывать инфляцию</h2>
+          <p>
+            Здесь вы рассчитываете план. Счёт открывают и пополняют у брокера. Там же покупают
+            бумаги.
+          </p>
+        </div>
+        <div className="landing-explainer">
+          <section aria-labelledby="landing-bonds-title">
+            <h3 id="landing-bonds-title">ОФЗ-ИН</h3>
             <p>
-              Через индивидуальный инвестиционный счёт третьего типа (ИИС-3) можно купить ценные
-              бумаги. При соблюдении условий доступны налоговые вычеты. Облигации федерального займа
-              (ОФЗ) выпускает государство. Покупая их, вы даёте государству деньги в долг и
-              получаете проценты по условиям выпуска.
+              Это государственные облигации, номинал которых индексируется по официальному индексу
+              потребительских цен. Результат вложений зависит также от цены покупки, налогов и
+              комиссий. При продаже до погашения действует рыночная цена.
             </p>
+            <a
+              className="landing-link"
+              href="https://fincult.info/article/obligatsii-chto-eto-takoe-i-kak-na-nikh-zarabotat/"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Об облигациях на Финкульте Банка России (новая вкладка)"
+            >
+              Об облигациях на Финкульте Банка России
+            </a>
+          </section>
+          <section aria-labelledby="landing-account-title">
+            <h3 id="landing-account-title">ИИС-3</h3>
             <p>
-              У ОФЗ-ИН сумму, которую государство вернёт при погашении, индексируют по росту
-              потребительских цен. Это помогает снизить риск инфляции. Цена облигации при продаже до
-              погашения зависит от рынка. Здесь доступен расчёт, а счёт открывается и пополняется
-              отдельно.
+              Это индивидуальный инвестиционный счёт, через который можно покупать ценные бумаги.
+              Налоговые вычеты доступны при соблюдении условий. Для плана выплат важно заранее
+              проверить, когда можно будет забрать деньги со счёта.
             </p>
             <button type="button" className="text-button guide-link" onClick={onGuide}>
               Налоги и ИИС-3

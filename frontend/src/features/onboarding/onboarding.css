@@ -94,7 +94,7 @@
 }
 
 .example-timeline {
-  margin-block: 1.8rem 1.55rem;
+  margin-block: 1.2rem;
 }
 
 .example-timeline-labels {
@@ -136,28 +136,13 @@
   border-inline-start: 2px solid var(--surface);
 }
 
-.example-timeline-ages {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  position: relative;
-  margin-top: 0.5rem;
-  font-size: 0.8rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.example-timeline-ages span:nth-child(2) {
-  position: absolute;
-  left: 55.56%;
-  transform: translateX(-50%);
-}
-
 .example-metrics {
-  margin-block: 1.7rem 0;
-  padding-top: 1.25rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: 0;
+  padding-top: 0.9rem;
   border-top: 1px solid var(--border);
-  gap: 1rem;
+  gap: 0.7rem 1rem;
 }
 
 .example-metrics dt {
@@ -166,18 +151,11 @@
 
 .example-metrics dd {
   margin-top: 0.15rem;
-  font-size: clamp(1.35rem, 2.7vw, 1.85rem);
+  font-size: clamp(1.12rem, 2.4vw, 1.55rem);
   font-weight: 670;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.025em;
-}
-
-.example-assumptions {
-  max-width: 52ch;
-  margin-top: 1.2rem;
-  line-height: 1.5;
-  color: var(--muted);
-  font-size: 0.83rem;
+  overflow-wrap: anywhere;
 }
 
 .landing-guide {
@@ -189,32 +167,6 @@
 .landing-guide h2 {
   font-size: clamp(1.65rem, 3vw, 2rem);
   font-weight: 680;
-}
-
-.guide-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(1.4rem, 3vw, 3.5rem);
-  margin: 1.5rem 0 0;
-  padding-inline-start: 1.25rem;
-}
-
-.guide-grid li::marker {
-  font-weight: 700;
-  color: var(--accent-dark);
-}
-
-.guide-grid h3 {
-  font-size: 1.16rem;
-  line-height: 1.3;
-  margin-bottom: 0.45rem;
-}
-
-.guide-grid p {
-  font-size: 0.95rem;
-  color: var(--muted);
-  line-height: 1.6;
-  max-width: 34ch;
 }
 
 .text-button {
@@ -799,14 +751,6 @@ progress::-moz-progress-bar {
     margin-top: 0.85rem;
   }
 
-  .guide-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .guide-grid {
-    gap: 1rem;
-  }
-
   .journey-header {
     margin-bottom: 1.25rem;
   }
@@ -882,10 +826,6 @@ progress::-moz-progress-bar {
 @media (max-width: 360px) {
   .date-fields {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .example-metrics dd {
-    font-size: 1.25rem;
   }
 
   .result-metrics {
