@@ -24,7 +24,7 @@ type BudgetMode = 'budget' | 'preview';
 type EditSnapshot = { answers: Answers; budgetOpen: boolean; budget: string | null };
 
 const titles: Record<Step, string> = {
-  goal: 'Какую доплату хотите к пенсии?',
+  goal: 'Какую пенсию хотите получать?',
   savings: 'Ваши накопления и взнос',
   result: 'Ваш план',
 };
@@ -316,6 +316,14 @@ export function Onboarding({
   const payoutMonths = durationMonths(answers);
   const hasShortfall = result !== null && result.capital_shortfall !== '0.00';
   const startsNow = result !== null && result.months_to_payout === 0;
+  const requiredContribution = result?.required_monthly_contribution ?? null;
+  const canTryRequiredContribution =
+    hasShortfall &&
+    !startsNow &&
+    requiredContribution !== null &&
+    requiredContribution !== '0.00' &&
+    decimalAmount(requiredContribution) !== null &&
+    (result.monthly_budget === null || !exceedsAmount(requiredContribution, result.monthly_budget));
   const saveAction = (
     <button
       type="button"
@@ -331,7 +339,7 @@ export function Onboarding({
   const changeFundsAction = (
     <button
       type="button"
-      className={hasShortfall ? 'action' : 'secondary'}
+      className={hasShortfall && !canTryRequiredContribution ? 'action' : 'secondary'}
       onClick={() => {
         edit('savings', startsNow ? 'savings' : 'contribution');
       }}
@@ -366,7 +374,7 @@ export function Onboarding({
         </h1>
         {step === 'goal' && (
           <p className="step-description">
-            Оцените, сколько хотите получать сверх других доходов и как долго.
+            Выберите размер личной пенсии и срок выплат из своих накоплений.
           </p>
         )}
         {step === 'savings' && (
@@ -380,6 +388,14 @@ export function Onboarding({
           <Result
             answers={answers}
             result={result}
+            onTryRequiredContribution={
+              canTryRequiredContribution && !saveOpen
+                ? () => {
+                    edit('savings', 'contribution');
+                    change('contribution', requiredContribution);
+                  }
+                : null
+            }
             actions={
               !saveOpen && (
                 <div className="result-actions">

@@ -5,12 +5,36 @@ export function SavingsGuide({ hasStarted, onPlan }: { hasStarted: boolean; onPl
     <section className="savings-guide" aria-labelledby="savings-guide-title">
       <header className="savings-guide-header">
         <h1 id="savings-guide-title">Налоги и ИИС-3</h1>
-        <p>Какие налоги влияют на накопления и когда можно забрать деньги с ИИС-3.</p>
+        <p>Как работают инвестиционный счёт, облигации и налоговые вычеты.</p>
         <p className="savings-guide-note">
           План показывает выплаты из собственных накоплений. Инвестиционная доходность, налоги на
           инвестиции, комиссии и вычеты в эти суммы не входят.
         </p>
       </header>
+
+      <section className="savings-guide-section" aria-labelledby="savings-guide-bonds">
+        <h2 id="savings-guide-bonds">Что можно купить на ИИС-3</h2>
+        <p>
+          Например, ОФЗ — облигации федерального займа. Покупая такую облигацию, вы даёте деньги в
+          долг государству. По условиям выпуска оно обязуется платить проценты и вернуть номинал в
+          дату погашения. Если продать бумагу раньше, её цена может быть ниже цены покупки.
+        </p>
+        <p>
+          У ОФЗ-ИН номинал меняется вслед за официальным индексом цен. Это может уменьшить влияние
+          инфляции на накопления. Итог зависит от цены покупки, налогов и комиссий. Пока приложение
+          рассчитывает план. Открыть ИИС-3 или купить бумаги можно у брокера.
+        </p>
+        <p>
+          <a
+            href="https://fincult.info/article/obligatsii-chto-eto-takoe-i-kak-na-nikh-zarabotat/"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Как работают облигации на Финкульте Банка России (новая вкладка)"
+          >
+            Как работают облигации на Финкульте Банка России
+          </a>
+        </p>
+      </section>
 
       <section className="savings-guide-section" aria-labelledby="savings-guide-tax">
         <h2 id="savings-guide-tax">Доход на руки и налог с инвестиций</h2>

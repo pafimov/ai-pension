@@ -42,16 +42,28 @@ export function MoneyPath({ result, answers }: { result: OnboardingPreview; answ
   const startX = x(accumulation);
   const startOnBaseline = `${startX.toString()},94`;
   const landmarks = accumulation > 0 ? [initial, start, final] : [initial, final];
-  const remainderExplanation =
-    result.projected_monthly_income === '0.00'
-      ? 'Суммы не хватает для выплаты в 1 копейку каждый месяц.'
-      : 'Остаток из-за округления выплат.';
+  const middleTick = points.find(
+    (point) => point.capital_height_bps >= 4000 && point.capital_height_bps <= 6000,
+  );
+  const scale = [{ amount: '0.00', height: 0 }];
+  if (middleTick) {
+    scale.push({ amount: middleTick.capital, height: middleTick.capital_height_bps });
+  }
+  if (start.capital_height_bps > 0) {
+    scale.push({ amount: start.capital, height: start.capital_height_bps });
+  }
 
   let dateExplanation = 'Период накоплений ещё продолжается.';
   if (selected.months_elapsed === accumulation) {
     dateExplanation = 'Начало выплат. Первая выплата ещё впереди.';
   } else if (selected.months_elapsed === final.months_elapsed) {
-    dateExplanation = 'Учтены все выплаты.';
+    dateExplanation = 'Период выплат завершён.';
+    if (path.remaining_capital !== '0.00') {
+      dateExplanation +=
+        result.projected_monthly_income === '0.00'
+          ? ' Накоплений не хватило для выплаты в 1 копейку в месяц.'
+          : ' Остаток связан с округлением выплат.';
+    }
   } else if (selected.months_elapsed > accumulation) {
     dateExplanation = 'Идёт период выплат из накоплений.';
   } else if (selected.months_elapsed === 0) {
@@ -63,7 +75,8 @@ export function MoneyPath({ result, answers }: { result: OnboardingPreview; answ
       <div className="money-path-heading">
         <h2 id={headingId}>Что будет с накоплениями</h2>
         <p>
-          Деньги копятся без инвестиций (доходность 0%). После начала выплат накопления расходуются.
+          Суммы показаны в сегодняшних рублях. Расчёт исходит из неизменных цен и нулевой
+          доходности. После начала выплат накопления постепенно расходуются.
         </p>
       </div>
 
@@ -80,63 +93,80 @@ export function MoneyPath({ result, answers }: { result: OnboardingPreview; answ
           )}
           <div className="money-path-phase">
             <span className="money-path-key money-path-key-payout" aria-hidden="true" />
-            <div>
-              <strong>Выплаты, {formatDuration(payoutMonths)}</strong>
-              <p>{formatMoney(result.projected_monthly_income)} в месяц из капитала</p>
-            </div>
+            <strong>Выплаты</strong>
           </div>
         </figcaption>
-        <div className="money-path-axis-title">
-          {start.capital === '0.00'
-            ? 'Остаток накоплений 0 ₽ на всём графике'
-            : `Остаток накоплений от 0 ₽ до ${formatMoney(start.capital)}`}
-        </div>
-        <div className="money-path-plot" aria-hidden="true">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
-            <line className="money-path-gridline" x1="2" y1="6" x2="98" y2="6" />
-            <line className="money-path-gridline" x1="2" y1="50" x2="98" y2="50" />
-            {accumulation > 0 && (
-              <polygon
-                className="money-path-fill"
-                points={`2,94 ${savingsLine} ${startOnBaseline}`}
-              />
-            )}
-            <polygon
-              className="money-path-fill-payout"
-              points={`${startOnBaseline} ${payoutsLine} 98,94`}
-            />
-            <line className="money-path-baseline" x1="2" y1="94" x2="98" y2="94" />
-            {accumulation > 0 && (
-              <>
-                <line className="money-path-boundary" x1={startX} y1="6" x2={startX} y2="94" />
-                <polyline className="money-path-line" points={savingsLine} />
-              </>
-            )}
-            <polyline className="money-path-line-payout" points={payoutsLine} />
-            <line
-              className="money-path-selected-line"
-              x1={x(selected.months_elapsed)}
-              y1="6"
-              x2={x(selected.months_elapsed)}
-              y2="94"
-            />
-          </svg>
-          {landmarks.map((point) => (
-            <span className="money-path-point" key={point.months_elapsed} style={position(point)} />
-          ))}
-          <span className="money-path-point money-path-point-selected" style={position(selected)} />
-        </div>
-        <div className="money-path-dates" aria-hidden="true">
-          <span>{formatMonth(initial.at.slice(0, 7))}</span>
-          <span>{formatMonth(final.at.slice(0, 7))}</span>
-        </div>
-        {accumulation > 0 && (
-          <div className="money-path-boundary-caption" aria-hidden="true">
-            <span style={{ left: `clamp(4rem, ${startX.toString()}%, calc(100% - 4rem))` }}>
-              Начало выплат
-            </span>
+        <div className="money-path-axis-title">Остаток накоплений</div>
+        <div className="money-path-coordinate-system" aria-hidden="true">
+          <div className="money-path-y-axis">
+            {scale.map(({ amount, height }) => (
+              <span key={height} style={{ top: `${y(height).toString()}%` }}>
+                {formatMoney(amount)}
+              </span>
+            ))}
           </div>
-        )}
+          <div className="money-path-plot">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+              {scale.map(({ height }) => (
+                <line
+                  key={height}
+                  className={height === 0 ? 'money-path-baseline' : 'money-path-gridline'}
+                  x1="1"
+                  y1={y(height)}
+                  x2="98"
+                  y2={y(height)}
+                />
+              ))}
+              <line className="money-path-baseline" x1="1" y1="6" x2="1" y2="94" />
+              {accumulation > 0 && (
+                <polygon
+                  className="money-path-fill"
+                  points={`2,94 ${savingsLine} ${startOnBaseline}`}
+                />
+              )}
+              <polygon
+                className="money-path-fill-payout"
+                points={`${startOnBaseline} ${payoutsLine} 98,94`}
+              />
+              {accumulation > 0 && (
+                <>
+                  <line className="money-path-boundary" x1={startX} y1="6" x2={startX} y2="94" />
+                  <polyline className="money-path-line" points={savingsLine} />
+                </>
+              )}
+              <polyline className="money-path-line-payout" points={payoutsLine} />
+              <line
+                className="money-path-selected-line"
+                x1={x(selected.months_elapsed)}
+                y1="6"
+                x2={x(selected.months_elapsed)}
+                y2="94"
+              />
+            </svg>
+            {landmarks.map((point) => (
+              <span
+                className="money-path-point"
+                key={point.months_elapsed}
+                style={position(point)}
+              />
+            ))}
+            <span
+              className="money-path-point money-path-point-selected"
+              style={position(selected)}
+            />
+          </div>
+          <div className="money-path-dates">
+            <span>{formatMonth(initial.at.slice(0, 7))}</span>
+            <span>{formatMonth(final.at.slice(0, 7))}</span>
+          </div>
+          {accumulation > 0 && (
+            <div className="money-path-boundary-caption">
+              <span style={{ left: `clamp(4rem, ${startX.toString()}%, calc(100% - 4rem))` }}>
+                Начало выплат
+              </span>
+            </div>
+          )}
+        </div>
       </figure>
 
       <dl className="money-path-moments">
@@ -164,12 +194,10 @@ export function MoneyPath({ result, answers }: { result: OnboardingPreview; answ
         </div>
         <div>
           <dt>
-            После всех выплат <span>{formatMonth(final.at.slice(0, 7))}</span>
+            Пенсия из накоплений <span>на {formatDuration(payoutMonths)}</span>
           </dt>
           <dd>
-            <strong>{formatMoney(path.remaining_capital)}</strong>
-            <p>Всего выплачено {formatMoney(path.total_payouts)}</p>
-            {path.remaining_capital !== '0.00' && <p>{remainderExplanation}</p>}
+            <strong>{formatMoney(result.projected_monthly_income)} в месяц</strong>
           </dd>
         </div>
       </dl>

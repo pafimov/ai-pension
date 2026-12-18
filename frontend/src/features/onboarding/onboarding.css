@@ -660,6 +660,10 @@ progress::-moz-progress-bar {
   background: #edf4ef;
 }
 
+.result-note > .action {
+  margin-top: 0.75rem;
+}
+
 .result-amount {
   display: inline-block;
   max-inline-size: 100%;

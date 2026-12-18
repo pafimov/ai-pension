@@ -8,10 +8,12 @@ export function Result({
   answers,
   result,
   actions,
+  onTryRequiredContribution,
 }: {
   answers: Answers;
   result: OnboardingPreview;
   actions: ReactNode;
+  onTryRequiredContribution: (() => void) | null;
 }) {
   const required = result.required_monthly_contribution;
   const beyondBudget =
@@ -34,11 +36,11 @@ export function Result({
     <div className="result-overview">
       <div className="result-hero">
         <div>
-          <p>Ориентир выплаты из накоплений в месяц</p>
+          <p>Личная пенсия из накоплений в месяц</p>
           <strong className="result-hero-value">
             {formatMoney(result.projected_monthly_income)}
           </strong>
-          <p className="estimate-basis">Без дохода от вложений и роста цен.</p>
+          <p className="estimate-basis">В сегодняшних рублях при неизменных ценах.</p>
         </div>
         <dl className="result-comparison">
           <div>
@@ -76,13 +78,20 @@ export function Result({
           По расчёту накоплений хватит для выплат в указанном размере и на выбранный срок.
         </p>
       ) : (
-        <p className="result-note">
-          <strong>
-            {payoutStartsNow ? 'Нужно добавить сейчас' : 'К началу выплат не хватает'}{' '}
-            <span className="result-amount">{formatMoney(result.capital_shortfall)}</span>.
-          </strong>{' '}
-          {adjustment}
-        </p>
+        <div className="result-note">
+          <p>
+            <strong>
+              {payoutStartsNow ? 'Нужно добавить сейчас' : 'К началу выплат не хватает'}{' '}
+              <span className="result-amount">{formatMoney(result.capital_shortfall)}</span>.
+            </strong>{' '}
+            {adjustment}
+          </p>
+          {onTryRequiredContribution && required !== null && (
+            <button type="button" className="action" onClick={onTryRequiredContribution}>
+              Проверить со взносом {formatMoney(required)}
+            </button>
+          )}
+        </div>
       )}
       {payoutStartsNow && (
         <p className="step-description">
@@ -124,7 +133,10 @@ export function Result({
           )}
         </dl>
       </div>
-      <p className="plan-assumptions">В этой оценке не учитываются налоги, вычеты и выплаты СФР.</p>
+      <p className="plan-assumptions">
+        Расчёт использует ваши накопления и взносы. В него не входят доход от вложений, налоги,
+        вычеты и выплаты СФР.
+      </p>
       <details className="calculation-note">
         <summary>Как это рассчитано</summary>
         <dl className="result-formulas">
@@ -149,6 +161,10 @@ export function Result({
           </div>
         </dl>
         <p>Делим накопленный капитал на число выплат. Сумму выплаты округляем вниз до копейки.</p>
+        <p>
+          При росте цен сохранить покупательную способность можно, если доход от вложений после
+          расходов покрывает инфляцию. Такой сценарий требует отдельного расчёта.
+        </p>
       </details>
     </div>
   );

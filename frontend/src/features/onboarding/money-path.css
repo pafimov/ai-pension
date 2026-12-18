@@ -70,9 +70,32 @@
 }
 
 .money-path-axis-title {
-  margin-top: 1rem;
+  margin: 1rem 0 0.4rem;
   font-size: 0.8rem;
   color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.money-path-coordinate-system {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  column-gap: 0.55rem;
+}
+
+.money-path-y-axis {
+  display: grid;
+  text-align: right;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  color: var(--muted);
+}
+
+.money-path-y-axis span {
+  grid-area: 1 / 1;
+  align-self: start;
+  position: relative;
+  transform: translateY(-50%);
   overflow-wrap: anywhere;
 }
 
@@ -153,15 +176,20 @@
 }
 
 .money-path-dates {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.4rem 1rem;
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
   font-size: 0.82rem;
   color: var(--muted);
 }
 
+.money-path-dates span:last-child {
+  text-align: right;
+}
+
 .money-path-boundary-caption {
+  grid-column: 2;
   position: relative;
   min-height: 1.25rem;
   font-size: 0.8rem;
@@ -323,6 +351,14 @@
 }
 
 @media (max-width: 360px) {
+  .money-path-boundary-caption span {
+    position: static;
+    display: block;
+    text-align: center;
+    transform: none;
+    white-space: normal;
+  }
+
   .money-path-moments > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.3rem;

@@ -102,9 +102,9 @@ export function GoalFields({
         error={error}
         onChange={onChange}
         field="target"
-        label="Желаемая доплата в месяц, ₽"
+        label="Желаемая пенсия в месяц, ₽"
         placeholder="30 000"
-        hint="Оцените сумму по сегодняшним ценам. Страховую пенсию мы не считаем."
+        hint="Сумма из личных накоплений в сегодняшних рублях. Государственная пенсия сюда не входит."
       />
       <IncomeSources />
       <div className="plan-field">

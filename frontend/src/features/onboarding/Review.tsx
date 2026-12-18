@@ -30,7 +30,10 @@ export function Review({ answers }: { answers: Answers }) {
           ))}
         </dl>
       )}
-      <p className="plan-assumptions">Предварительный расчёт без дохода от вложений и роста цен.</p>
+      <p className="plan-assumptions">
+        Суммы в сегодняшних рублях. Для предварительного расчёта берём сегодняшние цены на весь
+        срок.
+      </p>
     </aside>
   );
 }

@@ -1,7 +1,7 @@
 export function IncomeSources() {
   return (
     <details className="inline-guide">
-      <summary>Как выбрать сумму доплаты?</summary>
+      <summary>Как выбрать сумму личной пенсии?</summary>
       <p>
         Представьте свой бюджет на пенсии и вычтите ожидаемую страховую пенсию и другие поступления.
         Разницу нужно будет покрывать из накоплений.
