@@ -300,7 +300,9 @@ for (const { name, viewport, isMobile } of viewports) {
       await expect(
         investmentPlan.getByRole('heading', { name: 'ИИС-3 и вычет', exact: true }),
       ).toBeVisible();
-      await expect(investmentPlan.getByText(/5\s+лет/)).toContainText('2024–2026');
+      await expect(investmentPlan.getByText(/держите счёт открытым минимум 5\s+лет/)).toContainText(
+        '2024–2026',
+      );
       await expect(investmentPlan.getByText(/закрыть счёт/)).toBeVisible();
       await expect(
         page.getByText(

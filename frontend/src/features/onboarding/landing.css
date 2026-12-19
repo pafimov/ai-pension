@@ -14,8 +14,8 @@
 
 .landing-basis p {
   margin-top: 0.3rem;
-  color: var(--muted);
-  font-size: 0.94rem;
+  color: var(--ink);
+  font-size: 1rem;
   line-height: 1.5;
 }
 

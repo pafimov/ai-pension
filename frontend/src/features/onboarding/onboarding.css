@@ -494,8 +494,9 @@ progress::-moz-progress-bar {
   font-size: 0.95rem;
 }
 
-.result-hero strong {
+.result-hero-value {
   display: block;
+  margin-top: 0.3rem;
   color: var(--ink);
   font-size: clamp(2rem, 5.2vw, 3.5rem);
   font-weight: 680;
@@ -505,8 +506,27 @@ progress::-moz-progress-bar {
   overflow-wrap: anywhere;
 }
 
-.result-hero-value {
-  margin-top: 0.3rem;
+.result-payout-basis {
+  margin-top: 0.8rem;
+  padding: clamp(0.75rem, 2vw, 1.05rem);
+  border-radius: 0.5rem;
+  background: var(--soft);
+}
+
+.result-payout-basis p,
+.result-hero .estimate-basis {
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.result-payout-basis p + p,
+.result-hero .estimate-basis {
+  margin-top: 0.6rem;
+}
+
+.result-payout-basis strong {
+  font-weight: 680;
 }
 
 .result-comparison {
@@ -644,9 +664,9 @@ progress::-moz-progress-bar {
 
 .result-investment-steps p {
   margin-top: 0.4rem;
-  color: var(--muted);
-  font-size: 0.91rem;
-  line-height: 1.55;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 .calculation-note {
@@ -860,9 +880,4 @@ progress::-moz-progress-bar {
   .journey-form {
     padding: 1rem;
   }
-}
-
-.estimate-basis {
-  margin-top: 0.4rem;
-  font-size: 0.83rem;
 }
