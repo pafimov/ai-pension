@@ -15,7 +15,9 @@ test('Swagger направляет на вход и возвращает к до
 
   const docsUrl = new URL('/api/v1/docs', baseURL);
   await page.goto(docsUrl.href);
-  await expect(page).toHaveURL(new URL('/goals?from=swagger', docsUrl).href);
+  await expect(page).toHaveURL(new URL('/profile?from=swagger', docsUrl).href);
+  await page.goto('/goals?from=swagger');
+  await expect(page).toHaveURL(new URL('/profile?from=swagger', docsUrl).href);
   await expect(page.getByRole('heading', { name: 'Вход в Swagger' })).toBeVisible();
   expect((await page.request.get('/api/v1/openapi.json')).status()).toBe(403);
 

@@ -27,7 +27,7 @@ def staff_only(view):
             return view(request, *args, **kwargs)
         if request.resolver_match and request.resolver_match.url_name == "openapi-view":
             if not request.user.is_authenticated:
-                return HttpResponseRedirect("/goals?from=swagger")
+                return HttpResponseRedirect("/profile?from=swagger")
             return render(request, "pension/swagger_denied.html", status=403)
         raise PermissionDenied("Документация API доступна сотрудникам после входа.")
 

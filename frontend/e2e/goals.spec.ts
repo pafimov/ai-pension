@@ -21,6 +21,28 @@ function isGoalResponse(response: Response, method: 'GET' | 'PUT') {
   return response.url().endsWith(goalPath) && response.request().method() === method;
 }
 
+async function holdNextRequest(page: Page, url: string) {
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const requested = page.waitForRequest(url);
+  await page.route(
+    url,
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  return {
+    requested,
+    release: () => {
+      release?.();
+    },
+  };
+}
+
 async function calculateAndSave(page: Page, name: string) {
   const [response] = await Promise.all([
     page.waitForResponse((response) => isGoalResponse(response, 'PUT')),
@@ -54,7 +76,7 @@ test('opens the same calculation from an empty cabinet', async ({ page }) => {
   await page.route(goalUrl, (route) =>
     route.fulfill({ json: { plan: null, legacy_inputs: [] } satisfies GoalState }),
   );
-  await page.goto('/goals');
+  await page.goto('/profile');
   await signIn(page);
   const start = page.getByRole('button', { name: 'Рассчитать пенсию', exact: true });
   await expect(start).toBeVisible();
@@ -90,7 +112,7 @@ test('recovers legacy inputs and asks for a fresh target in present-day rubles',
     ],
   };
   await page.route(goalUrl, (route) => route.fulfill({ json: legacy }));
-  await page.goto('/goals');
+  await page.goto('/profile');
   await signIn(page);
   const archived = page.getByRole('region', { name: 'Прежние параметры' });
   await expect(archived.getByText('В будущих рублях', { exact: false })).toBeVisible();
@@ -175,7 +197,7 @@ test('opens a saved baseline estimate with its original figures and assumptions'
     legacy_inputs: [],
   };
   await page.route(goalUrl, (route) => route.fulfill({ json: historical }));
-  await page.goto('/goals');
+  await page.goto('/profile');
   await signIn(page);
   const forecast = page.getByRole('region', { name: 'Прогноз личной пенсии' });
   await expect(forecast.getByText('Обновите оценку', { exact: true })).toBeVisible();
@@ -213,7 +235,7 @@ test('saves and replaces one plan, restores its exact estimate and fits the cabi
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Моя пенсия', exact: true }).click();
-  await expect(page).toHaveURL(/\/goals\/?$/);
+  await expect(page).toHaveURL(/\/profile\/?$/);
   const [loaded] = await Promise.all([
     page.waitForResponse((response) => isGoalResponse(response, 'GET')),
     signIn(page),
@@ -243,8 +265,8 @@ test('saves and replaces one plan, restores its exact estimate and fits the cabi
     },
     status: 'shortfall',
   });
-  await page.getByRole('button', { name: 'Открыть мою пенсию', exact: true }).click();
-  await expect(page).toHaveURL(/\/goals\/?$/);
+  await page.getByRole('button', { name: 'Перейти в кабинет', exact: true }).click();
+  await expect(page).toHaveURL(/\/profile\/?$/);
   await expect(page.getByText('До цели не хватает', { exact: true })).toBeVisible();
   const forecast = page.getByRole('region', { name: 'Прогноз личной пенсии' });
   await expect(forecast.getByText(/^7\s832,33\s₽$/)).toBeVisible();
@@ -289,16 +311,16 @@ test('saves and replaces one plan, restores its exact estimate and fits the cabi
     },
     status: 'covered',
   });
-  await page.getByRole('button', { name: 'Открыть мою пенсию', exact: true }).click();
+  await page.getByRole('button', { name: 'Перейти в кабинет', exact: true }).click();
   await expect(forecast.getByText('По оценке цель покрывается', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Открыть расчёт', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Что будет с накоплениями' })).toBeVisible();
   await expect(page.locator('.result-hero-value')).toHaveText(/^7\s832,33\s₽$/);
   expect(calculations).toBe(2);
-  await page.getByRole('button', { name: 'Изменить взнос', exact: true }).click();
+  await page.getByRole('button', { name: 'Изменить параметры', exact: true }).click();
   const contribution = page.getByLabel('Посильный взнос в месяц, ₽');
-  await expect(contribution).toBeFocused();
+  await expect(page.getByLabel('Желаемая пенсия в месяц, ₽')).toHaveValue('7832.33');
   await expect(contribution).toHaveValue('8000.00');
   await contribution.fill('12000');
   const latest = await calculateAndSave(page, 'Пересчитать план');
@@ -314,7 +336,7 @@ test('saves and replaces one plan, restores its exact estimate and fits the cabi
     },
     status: 'covered',
   });
-  await page.getByRole('button', { name: 'Открыть мою пенсию', exact: true }).click();
+  await page.getByRole('button', { name: 'Перейти в кабинет', exact: true }).click();
   await expect(page.getByText('По оценке цель покрывается', { exact: true })).toBeVisible();
   const [reloaded] = await Promise.all([
     page.waitForResponse((response) => isGoalResponse(response, 'GET')),
@@ -339,7 +361,7 @@ test('saves and replaces one plan, restores its exact estimate and fits the cabi
 test('accepting the available pension from the result saves only the changed target', async ({
   page,
 }) => {
-  await page.goto('/goals');
+  await page.goto('/profile');
   await signIn(page);
   await expect(page.getByRole('button', { name: 'Выйти', exact: true })).toBeVisible();
   await page.goto('/plan');
@@ -367,7 +389,7 @@ test('accepting the available pension from the result saves only the changed tar
   });
   await expect(page.getByText(/По расчёту накоплений хватит/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Принять .* в месяц/ })).toHaveCount(0);
-  await page.goto('/goals');
+  await page.goto('/profile');
   const forecast = page.getByRole('region', { name: 'Прогноз личной пенсии' });
   await expect(forecast.getByText('По оценке цель покрывается', { exact: true })).toBeVisible();
   await expect(
@@ -419,11 +441,22 @@ test('a guest saves on sign-in and retries the same update after connection and 
   await page.getByLabel('Доход на руки в месяц, ₽').fill('100000');
   await page.getByLabel('Расходы в месяц, ₽').fill('40000');
   await page.getByRole('button', { name: 'Рассчитать план', exact: true }).click();
-  const save = page.getByRole('button', { name: 'Сохранить план', exact: true });
+  const save = page.getByRole('button', { name: 'Продолжить в кабинете', exact: true });
   await expect(save).toBeVisible();
   expect(saveKeys).toEqual([]);
+  await save.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Войдите, чтобы сохранить план' })).toBeFocused();
+  await page.getByRole('button', { name: 'К расчёту', exact: true }).press('Enter');
+  await expect(save).toBeFocused();
   await save.click();
-  await signIn(page);
+  const login = await holdNextRequest(page, '**/api/auth/login');
+  try {
+    await signIn(page);
+    await login.requested;
+    await expect(page.getByRole('button', { name: 'К расчёту', exact: true })).toBeDisabled();
+  } finally {
+    login.release();
+  }
   const retry = page.getByRole('button', { name: 'Повторить сохранение', exact: true });
   await expect(retry).toBeVisible();
   expect(saveKeys).toHaveLength(1);
@@ -435,15 +468,45 @@ test('a guest saves on sign-in and retries the same update after connection and 
   await retry.click();
   await expect(page.getByRole('alert')).toContainText('Сессия завершилась.');
   await signIn(page);
-  await expect(page.getByText('План сохранён', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/profile\/?$/);
   expect(saveKeys).toEqual([expect.any(String), saveKeys[0], saveKeys[0]]);
-  await page.getByRole('button', { name: 'Открыть мою пенсию', exact: true }).click();
-  await expect(page).toHaveURL(/\/goals\/?$/);
   const forecast = page.getByRole('region', { name: 'Прогноз личной пенсии' });
   await expect(forecast.getByText(/^3\s916,16\s₽$/)).toBeVisible();
   await page.reload();
   await expect(forecast.getByText(/^3\s916,16\s₽$/)).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('a guest can recalculate after a failed save and review the new result', async ({ page }) => {
+  await page.route(
+    goalUrl,
+    (route) => route.fulfill({ status: 503, json: { message: 'Unavailable' } }),
+    { times: 1 },
+  );
+  await page.goto('/plan');
+  await fillPlan(page, '8000');
+  await page.getByRole('button', { name: 'Рассчитать план', exact: true }).click();
+  await page.getByRole('button', { name: 'Продолжить в кабинете', exact: true }).click();
+  await signIn(page);
+  const retry = page.getByRole('button', { name: 'Повторить сохранение', exact: true });
+  await expect(retry).toBeEnabled();
+
+  const preview = await holdNextRequest(page, '**/api/v1/onboarding/preview');
+  const savedResponse = page.waitForResponse((response) => isGoalResponse(response, 'PUT'));
+  try {
+    await page.getByRole('button', { name: /^Принять 7\s832,33\s₽ в месяц$/ }).click();
+    await preview.requested;
+    await expect(retry).toBeDisabled();
+  } finally {
+    preview.release();
+  }
+  const saved = await savedResponse;
+  expect(saved.ok()).toBe(true);
+  expect(saved.request().postDataJSON()).toMatchObject({ monthly_income: '7832.33' });
+  await expect(page.getByText('План сохранён', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/plan$/);
+  await page.getByRole('button', { name: 'Перейти в кабинет', exact: true }).click();
+  await expect(page).toHaveURL(/\/profile$/);
 });
 
 test('recovers session verification and plan loading without showing a false empty state', async ({
@@ -452,7 +515,7 @@ test('recovers session verification and plan loading without showing a false emp
   const sessionUrl = '**/api/auth/session';
   await page.route(sessionUrl, (route) => route.fulfill({ status: 503 }));
   await page.route(goalUrl, (route) => route.fulfill({ status: 503 }));
-  await page.goto('/goals');
+  await page.goto('/profile');
   await expect(page.getByRole('alert')).toHaveText('Не удалось проверить вход в личный кабинет.');
   await expect(page.getByRole('button', { name: 'Войти', exact: true })).toHaveCount(0);
   await page.unroute(sessionUrl);

@@ -155,6 +155,9 @@ for (const { name, viewport, isMobile } of viewports) {
       await expect(savingsHeading).toBeFocused();
       const savings = page.getByLabel('Уже накоплено на пенсию, ₽', { exact: true });
       const contribution = page.getByLabel('Посильный взнос в месяц, ₽', { exact: true });
+      await expect(savings).toHaveAccessibleDescription(
+        'Деньги из текущих накоплений, которые готовы направить на эту цель.',
+      );
       await savings.fill('1200000');
       await contribution.fill('126000');
       const optionalBudget = page.getByText('Проверить бюджет (необязательно)', { exact: true });
@@ -270,10 +273,12 @@ for (const { name, viewport, isMobile } of viewports) {
       await expect(
         investmentPlan.getByRole('heading', { name: 'ИИС-3 и вычет', exact: true }),
       ).toBeVisible();
-      await expect(investmentPlan.getByText(/держите счёт открытым минимум 5\s+лет/)).toContainText(
-        '2024–2026',
-      );
-      await expect(investmentPlan.getByText(/закрыть счёт/)).toBeVisible();
+      await expect(
+        investmentPlan.getByText(
+          /Если закрыть счёт раньше и забрать деньги, налоговые льготы теряются/,
+        ),
+      ).toBeVisible();
+      await expect(investmentPlan.getByText(/2024–2026/)).toHaveCount(0);
       await expect(
         page.getByText(
           'Государственную пенсию и возможный возврат налогов можно оценить отдельно.',
@@ -324,9 +329,11 @@ for (const { name, viewport, isMobile } of viewports) {
       await expectNoOverflow(page, viewport.width);
       const useNeeded = page.getByRole('button', { name: /Проверить со взносом 144\s595,38\s₽/ });
       await expect(useNeeded).toHaveClass('action');
-      await expect(page.getByRole('button', { name: 'Сохранить план', exact: true })).toHaveClass(
-        'secondary',
-      );
+      const continueInAccount = page.getByRole('button', {
+        name: 'Продолжить в кабинете',
+        exact: true,
+      });
+      await expect(continueInAccount).toHaveClass('action');
       await expect(page.getByLabel('Имя пользователя', { exact: true })).toHaveCount(0);
       await page.getByText('Как это рассчитано', { exact: true }).click();
       await expect(page.locator('.calculation-note').getByText(/округляем/i)).toHaveCount(0);
@@ -345,18 +352,28 @@ for (const { name, viewport, isMobile } of viewports) {
       await page.getByRole('button', { name: 'Вернуться к плану', exact: true }).click();
       await expect(resultHeading).toBeVisible();
 
-      await page.getByRole('button', { name: 'Изменить цель и срок', exact: true }).click();
+      const edit = page.getByRole('button', { name: 'Изменить параметры', exact: true });
+      await edit.press('Enter');
+      await expect(
+        page.getByRole('heading', { name: 'Изменить параметры', level: 1 }),
+      ).toBeFocused();
+      await expect(page.getByRole('heading', { name: /^Шаг 1\./ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /^Шаг 2\./ })).toBeVisible();
+      await expect(target).toHaveValue('120000.00');
+      await expect(contribution).toHaveValue('126000.00');
+      await expectNoOverflow(page, viewport.width);
       await target.fill('130000');
       await page.getByRole('button', { name: 'К расчёту', exact: true }).click();
       await expect(resultHeading).toBeVisible();
+      await expect(edit).toBeFocused();
+      await expect(dateSelect).toHaveValue('301');
       await useNeeded.click();
       await expect(contribution).toBeFocused();
       await expect(contribution).toHaveValue('144595.38');
       await expect(savings).toHaveValue('1200000.00');
       await page.getByRole('button', { name: 'К расчёту', exact: true }).click();
       await expect(resultHeading).toBeVisible();
-      await page.getByRole('button', { name: 'Изменить взнос', exact: true }).click();
-      await expect(contribution).toBeFocused();
+      await edit.click();
       await expect(contribution).toHaveValue('126000.00');
       await expect(savings).toHaveValue('1200000.00');
       await contribution.fill('131000.01');
@@ -391,12 +408,8 @@ for (const { name, viewport, isMobile } of viewports) {
       });
       await expect(resultHeading).toBeVisible();
       await expect(useNeeded).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Сохранить план', exact: true })).toHaveClass(
-        'action',
-      );
-      await expect(page.getByRole('button', { name: 'Изменить взнос', exact: true })).toHaveClass(
-        'secondary',
-      );
+      await expect(continueInAccount).toHaveClass('action');
+      await expect(edit).toHaveClass('secondary');
       expect(errors).toEqual([]);
     });
 
@@ -442,13 +455,12 @@ for (const { name, viewport, isMobile } of viewports) {
         await expect(path.getByText(/^82\s500\s₽$/)).toBeVisible();
         await expectNoOverflow(page, viewport.width);
         const changeSavings = page.getByRole('button', {
-          name: 'Изменить накопления',
+          name: 'Изменить параметры',
           exact: true,
         });
-        await expect(changeSavings).toHaveClass('action');
         await changeSavings.click();
         const savings = page.getByLabel('Уже накоплено на пенсию, ₽', { exact: true });
-        await expect(savings).toBeFocused();
+        await expect(savings).toHaveValue('90000.00');
         await savings.fill('0');
         const zero = await calculatePlan(page, 'Пересчитать план');
         expect(zero.ok()).toBe(true);
@@ -499,7 +511,7 @@ for (const { name, viewport, isMobile } of viewports) {
           monthly_budget: '60000.00',
         });
 
-        await page.getByRole('button', { name: 'Изменить взнос', exact: true }).click();
+        await page.getByRole('button', { name: 'Изменить параметры', exact: true }).click();
         await expect(income).toHaveValue('100000.00');
         await income.fill('44000');
         await page.getByRole('button', { name: 'Пересчитать план', exact: true }).click();
@@ -538,7 +550,7 @@ for (const { name, viewport, isMobile } of viewports) {
         });
         await expect(page.getByText(/По расчёту накоплений хватит/)).toBeVisible();
         await expect(
-          page.getByRole('button', { name: 'Сохранить план', exact: true }),
+          page.getByRole('button', { name: 'Продолжить в кабинете', exact: true }),
         ).toBeVisible();
         expect(saves).toBe(0);
         expect(errors).toEqual([]);
