@@ -697,6 +697,21 @@ dialog::backdrop {
   display: block;
   margin-bottom: 0.75rem;
 }
+#update fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+#update textarea {
+  resize: vertical;
+  line-height: 1.4;
+}
+#documentation-hint {
+  display: block;
+  color: var(--muted);
+  margin: -0.5rem 0 0.75rem;
+}
 #update input,
 #update select,
 textarea {
@@ -770,7 +785,7 @@ dd {
   align-items: center;
   gap: 0.35rem 1rem;
 }
-#open-vision {
+.intro a {
   color: var(--green);
   font-weight: 600;
   text-underline-offset: 0.2rem;
@@ -800,6 +815,32 @@ dd {
   display: none;
 }
 @media (max-width: 740px) {
+  #capabilities tr {
+    display: grid;
+    gap: 0.5rem;
+    padding: 1rem 0;
+    border-top: 1px solid var(--border);
+  }
+  #capabilities tr:has(th) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  #capabilities td {
+    border: 0;
+    padding: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  #capabilities td:first-child {
+    font-weight: 700;
+  }
+  #capabilities td:last-child::before {
+    content: 'Задачи ';
+    color: var(--muted);
+  }
   #vision .vision-content {
     padding: 0 1rem 1rem;
   }

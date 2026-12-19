@@ -9,7 +9,7 @@ import {
   read,
   root,
   digest,
-  inputs,
+  taskFile,
   htmlFile,
   load,
   markdown,
@@ -24,6 +24,7 @@ const { items, statuses } = load();
 const paths = {
   vision: 'docs/product/vision.md',
   now: 'docs/architecture.md',
+  capabilities: 'docs/product/traceability.md',
   eng: 'docs/product/plan/engineering.md',
   api: 'docs/api.md',
   ops: 'docs/operations.md',
@@ -39,8 +40,7 @@ const paths = {
     '006-single-retirement-goal',
   ].reduce((out, f, i) => ({ ...out, ['adr' + (i + 1)]: 'docs/adr/' + f + '.md' }), {}),
 };
-const plans = ['early', 'later'];
-const pathsByKey = { ...paths, early: inputs[0], later: inputs[1] };
+const pathsByKey = { ...paths, tasks: taskFile };
 const docs = Object.fromEntries(
   Object.entries(paths).map(([k, file]) => [k, markdown(read(file))]),
 );
@@ -138,12 +138,11 @@ const cards = [...items.values()].sort(
   (a, b) => (order.indexOf(a.id) + 1 || 1000) - (order.indexOf(b.id) + 1 || 1000),
 );
 function task(item) {
-  const k = plans[inputs.indexOf(item.file)],
-    meta = item.meta;
+  const { meta } = item;
   const title = esc(item.title),
     stage = item.id.split('.')[0];
   const goal = taskGoal(item, goals, docs.vision);
-  const text = item.body.map((n) => render(n, k)).join('');
+  const text = item.body.map((n) => render(n, 'tasks')).join('');
   const extra = meta.owner
     ? `<dl><dt>Исполнитель</dt><dd>${esc(meta.owner)}</dd><dt>Область</dt><dd>${esc(meta.scope)}</dd><dt>Ветка</dt><dd>${esc(meta.branch)} · ${esc(meta.base.slice(0, 8))}</dd><dt>${item.state === 'blocked' ? 'Блокировка' : 'Следующий шаг'}</dt><dd>${esc(meta.next)}</dd></dl>`
     : '';

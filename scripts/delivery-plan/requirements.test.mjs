@@ -33,14 +33,14 @@ UC-1, BG-1, US-1
 
 | Требование | Статус | Карточки |
 | --- | --- | --- |
-| FR-1 | В плане | [1.1a](plan/first-release.md#11a) |`,
+| FR-1 | В плане | [1.1a](plan/tasks.md#11a) |`,
 };
-const items = new Map([['1.1a', { file: 'docs/product/plan/first-release.md' }]]);
+const items = new Map([['1.1a', { file: 'docs/product/plan/tasks.md' }]]);
 
 test('the matrix connects stories, requirements, checks and tasks and becomes stale with any source', () => {
   const built = matrix(sample, items);
   assert.match(built, /TC-FR-1.2 \| \[AC-FR-1.2\].*Нужен вход/);
-  assert.match(built, /UserStories.md#us-1-план.*first-release.md#11a/);
+  assert.match(built, /UserStories.md#us-1-план.*tasks.md#11a/);
   for (const [file, text] of Object.entries(sample)) {
     assert.notEqual(matrix({ ...sample, [file]: text + '\n\nИзменение.' }, items), built);
   }
@@ -70,28 +70,35 @@ test('rejects broken goal, story, criterion and task links', () => {
 });
 
 test('changing the vision requires each dependent document and a new explicit review', () => {
-  const log = '## Пересмотр цели\n\n**Документация.** Изменили [цель](product/vision.md).';
-  checkReview(visionSet, '', log);
+  const message = 'Документация: docs/product/vision.md, docs/product/traceability.md';
+  checkReview(visionSet, message);
   for (const file of visionSet.filter((f) => f !== visionFile))
     assert.throws(
       () =>
         checkReview(
           visionSet.filter((f) => f !== file),
-          '',
-          log,
+          message,
         ),
       (e) => e.message.includes(file),
     );
-  assert.throws(() => checkReview(visionSet, log, log), /vision.md/);
-  assert.throws(
-    () => checkReview(visionSet, '', log.replace('Изменили', 'Без изменений. Сверили')),
-    /vision.md/,
-  );
-  assert.throws(
-    () => checkReview(visionSet, '', log.replace('vision', 'traceability')),
-    /vision.md/,
-  );
-  checkReview(['docs/product/traceability.md'], '', '');
+  checkReview(['docs/product/traceability.md'], '');
+});
+
+test('only the exact vision path in a commit or an accepted card counts as a vision review', () => {
+  const paths = [...visionSet, 'docs/vision.md', 'docs/product/plan/tasks.md'];
+  const accepted = new Map([['1.4b', 'docs/product/vision.md']]);
+  checkReview(paths, '', accepted);
+  assert.throws(() => checkReview(paths, ''), /vision\.md/);
+  for (const decision of [
+    'docs/product/traceability.md',
+    'docs/vision.md',
+    'Без изменений. Сверили docs/product/vision.md.',
+  ]) {
+    accepted.set('1.4b', decision);
+    assert.throws(() => checkReview(paths, '', accepted), /vision\.md/);
+    assert.throws(() => checkReview(paths, 'Документация: ' + decision), /vision\.md/);
+    checkReview(paths, 'Документация: docs/product/vision.md', accepted);
+  }
 });
 
 test('subheadings cannot hide acceptance criteria or detach them from their requirement', () => {
