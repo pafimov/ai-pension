@@ -1,134 +1,281 @@
-import { formatMoney, monthBounds, questions } from './answers';
-import type { Answers, Question } from './answers';
+import { durationMonths, formatMoney } from './answers';
+import type { Answers, Field } from './answers';
+import { IncomeSources } from './IncomeSources';
 
-export function QuestionFields({
-  step,
+export type FieldError = { field: Field; text: string };
+
+type FieldProps = {
+  answers: Answers;
+  error: FieldError | null;
+  onChange: (field: Field, value: string) => void;
+};
+
+const monthNames = [
+  'Январь',
+  'Февраль',
+  'Март',
+  'Апрель',
+  'Май',
+  'Июнь',
+  'Июль',
+  'Август',
+  'Сентябрь',
+  'Октябрь',
+  'Ноябрь',
+  'Декабрь',
+];
+
+function accessibility(field: Field, error: FieldError | null, hint?: string) {
+  const message = error?.field === field ? `${field}-error` : undefined;
+  return {
+    'aria-invalid': Boolean(message),
+    'aria-describedby': [hint, message].filter(Boolean).join(' ') || undefined,
+    'data-answer': field,
+  };
+}
+
+function FieldMessage({ field, error }: { field: Field; error: FieldError | null }) {
+  return error?.field === field ? (
+    <p className="field-note" id={`${field}-error`} role="alert">
+      {error.text}
+    </p>
+  ) : null;
+}
+
+function AmountField({
   answers,
-  budget,
   error,
   onChange,
-}: {
-  step: Question;
-  answers: Answers;
-  budget: string;
-  error: string;
-  onChange: (field: keyof Answers, value: string) => void;
+  field,
+  label,
+  hint,
+  placeholder,
+}: FieldProps & {
+  field: 'target' | 'savings' | 'contribution' | 'income' | 'expenses';
+  label: string;
+  hint?: string;
+  placeholder?: string;
 }) {
-  const accessibility = {
-    'aria-invalid': Boolean(error),
-    'aria-describedby': error ? 'step-hint step-error' : 'step-hint',
-  };
+  const hintId = hint ? `${field}-hint` : undefined;
+  return (
+    <div className="plan-field">
+      <label className="question-input">
+        {label}
+        <input
+          type="text"
+          inputMode="decimal"
+          maxLength={24}
+          autoComplete="off"
+          placeholder={placeholder}
+          value={answers[field]}
+          onChange={(event) => {
+            onChange(field, event.currentTarget.value);
+          }}
+          {...accessibility(field, error, hintId)}
+        />
+      </label>
+      {hint && (
+        <p className="field-hint" id={hintId}>
+          {hint}
+        </p>
+      )}
+      <FieldMessage field={field} error={error} />
+    </div>
+  );
+}
+
+export function GoalFields({
+  answers,
+  error,
+  onChange,
+  onDuration,
+}: FieldProps & {
+  onDuration: (value: string, unit: Answers['durationUnit']) => void;
+}) {
+  const inYears = answers.durationUnit === 'years';
+  const months = durationMonths(answers);
+  const [startYear = '', startMonth = ''] = answers.start.split('-');
   return (
     <>
-      <p className="step-description" id="step-hint">
-        {questions[step].text}
-        {step === 'contribution' && (
-          <strong className="budget-hint">Остаётся после расходов {formatMoney(budget)}</strong>
-        )}
-      </p>
-      {step === 'savings' && (
-        <fieldset className="savings-choice" {...accessibility}>
-          <legend className="visually-hidden">Есть ли накопления?</legend>
-          {(
-            [
-              ['yes', 'Да, есть'],
-              ['no', 'Пока нет'],
-            ] as const
-          ).map(([choice, label]) => (
-            <label key={choice} className="choice">
-              <input
-                type="radio"
-                name="has-savings"
-                checked={answers.hasSavings === choice}
-                onChange={() => {
-                  onChange('hasSavings', choice);
-                }}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {(step !== 'savings' || answers.hasSavings === 'yes') && (
-        <label className="question-input">
-          {questions[step].label}
-          {step === 'start' ? (
-            <input
-              type="month"
-              placeholder="ГГГГ-ММ"
-              maxLength={7}
-              min={monthBounds().current}
-              max={monthBounds().last}
-              required
-              value={answers.start}
-              onChange={(event) => {
-                onChange(step, event.currentTarget.value);
-              }}
-              {...accessibility}
-            />
-          ) : (
+      <AmountField
+        answers={answers}
+        error={error}
+        onChange={onChange}
+        field="target"
+        label="Желаемая пенсия в месяц, ₽"
+        placeholder="30 000"
+        hint="Сумма из личных накоплений в сегодняшних рублях. Государственная пенсия сюда не входит."
+      />
+      <IncomeSources />
+      <div className="plan-field">
+        <div className="date-fields">
+          <label className="question-input">
+            Год начала выплат
             <input
               type="text"
-              inputMode={step === 'duration' ? 'numeric' : 'decimal'}
-              maxLength={step === 'duration' ? 4 : 24}
+              inputMode="numeric"
               autoComplete="off"
-              required
-              placeholder={step === 'duration' ? '240' : '0'}
-              value={answers[step]}
+              maxLength={4}
+              placeholder="2052"
+              value={startYear}
               onChange={(event) => {
-                onChange(step, event.currentTarget.value);
+                onChange('start', `${event.currentTarget.value}-${startMonth}`);
               }}
-              {...accessibility}
+              {...accessibility('start', error)}
+              data-answer={/^\d{4}$/.test(startYear) && !startMonth ? undefined : 'start'}
             />
-          )}
-        </label>
-      )}
-      {step === 'contribution' && (
-        <div className="quick-answers">
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              onChange(step, '0');
-            }}
-          >
-            Пока 0 ₽
-          </button>
-          {budget !== '0.00' && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                onChange(step, budget);
+          </label>
+          <label className="question-input">
+            Месяц начала выплат
+            <select
+              value={startMonth}
+              onChange={(event) => {
+                onChange('start', `${startYear}-${event.currentTarget.value}`);
               }}
+              {...accessibility('start', error)}
             >
-              Весь остаток
-            </button>
-          )}
+              <option value="">Выберите месяц</option>
+              {monthNames.map((name, index) => (
+                <option key={name} value={String(index + 1).padStart(2, '0')}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-      )}
-      {step === 'duration' && (
-        <div className="quick-answers" role="group" aria-label="Выбрать срок выплат в годах">
-          {(
-            [
-              ['10 лет', '120'],
-              ['20 лет', '240'],
-              ['30 лет', '360'],
-            ] as const
-          ).map(([label, months]) => (
+        <FieldMessage field="start" error={error} />
+      </div>
+      <div className="plan-field">
+        <label className="question-input">
+          Срок выплат, {inYears ? 'лет' : 'месяцев'}
+          <input
+            type="text"
+            inputMode="numeric"
+            maxLength={inYears ? 3 : 4}
+            autoComplete="off"
+            value={answers.duration}
+            placeholder={inYears ? '20' : '240'}
+            onChange={(event) => {
+              onChange('duration', event.currentTarget.value);
+            }}
+            {...accessibility('duration', error)}
+          />
+        </label>
+        <div className="quick-answers" role="group" aria-label="Выбрать срок выплат">
+          {[10, 20, 30].map((years) => (
             <button
               type="button"
               className="secondary"
-              key={months}
+              key={years}
+              aria-pressed={months === years * 12}
               onClick={() => {
-                onChange(step, months);
+                onDuration(String(years), 'years');
               }}
             >
-              {label}
+              {years} лет
             </button>
           ))}
+          {inYears && (
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                onDuration(months === null ? '' : String(months), 'months');
+              }}
+            >
+              Указать в месяцах
+            </button>
+          )}
+          {!inYears && months !== null && months % 12 === 0 && (
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                onDuration(String(months / 12), 'years');
+              }}
+            >
+              Указать в годах
+            </button>
+          )}
         </div>
-      )}
+        <FieldMessage field="duration" error={error} />
+      </div>
+    </>
+  );
+}
+
+export function SavingsFields({
+  answers,
+  error,
+  onChange,
+  budgetOpen,
+  onBudgetOpen,
+  onCheckBudget,
+  budget,
+  checking,
+  locked,
+}: FieldProps & {
+  budgetOpen: boolean;
+  onBudgetOpen: (open: boolean) => void;
+  onCheckBudget: () => void;
+  budget: string | null;
+  checking: boolean;
+  locked: boolean;
+}) {
+  return (
+    <>
+      <AmountField
+        answers={answers}
+        error={error}
+        onChange={onChange}
+        field="savings"
+        label="Уже накоплено на пенсию, ₽"
+        placeholder="0"
+        hint="Деньги, которые готовы направить на эту цель."
+      />
+      <AmountField
+        answers={answers}
+        error={error}
+        onChange={onChange}
+        field="contribution"
+        label="Посильный взнос в месяц, ₽"
+        placeholder="15 000"
+      />
+      <details className="budget-disclosure" open={budgetOpen}>
+        <summary
+          onClick={(event) => {
+            event.preventDefault();
+            if (!locked) onBudgetOpen(!budgetOpen);
+          }}
+        >
+          Проверить бюджет (необязательно)
+        </summary>
+        <p className="field-hint">
+          Откройте расчёт свободных денег, если хотите проверить посильность взноса.
+        </p>
+        <AmountField
+          answers={answers}
+          error={error}
+          onChange={onChange}
+          field="income"
+          label="Доход на руки в месяц, ₽"
+        />
+        <AmountField
+          answers={answers}
+          error={error}
+          onChange={onChange}
+          field="expenses"
+          label="Расходы в месяц, ₽"
+        />
+        <button type="button" className="secondary" onClick={onCheckBudget}>
+          {checking ? 'Проверяем' : 'Рассчитать остаток'}
+        </button>
+        {budget !== null && (
+          <p className="budget-hint" role="status">
+            Остаётся после расходов {formatMoney(budget)} в месяц.
+          </p>
+        )}
+      </details>
     </>
   );
 }

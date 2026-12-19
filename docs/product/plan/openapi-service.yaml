@@ -1,0 +1,276 @@
+openapi: 3.1.0
+info:
+  title: Сессия и состояние сервиса «Личная пенсия»
+  version: 0.1.0
+  description: >
+    Контракт действующих Django-маршрутов. Дополняет contracts/openapi.json,
+    где описаны операции Django Ninja. Запросы из приложения идут на тот же origin.
+    Для неподдерживаемого метода Django возвращает 405 с заголовком Allow,
+    если запрос прошёл предыдущие проверки.
+servers:
+  - url: /
+paths:
+  /api/auth/session:
+    get:
+      operationId: getSession
+      summary: Получить состояние сессии
+      description: Публичный маршрут. При действующей cookie sessionid возвращает имя пользователя.
+      security:
+        - {}
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Текущее состояние сессии
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Set-Cookie:
+              description: Устанавливает или обновляет csrftoken для последующих POST.
+              schema:
+                type: string
+            Vary:
+              $ref: '#/components/headers/VaryCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+  /api/auth/login:
+    post:
+      operationId: signIn
+      summary: Войти
+      description: >
+        Django проверяет CSRF перед аутентификацией, включая Origin, а для
+        HTTPS без Origin проверяет Referer. После входа CSRF-токен обновляется.
+        Перед следующим POST прочитайте актуальную cookie csrftoken.
+      security:
+        - csrfCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: Вход выполнен
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Set-Cookie:
+              description: >
+                Django отправляет отдельные заголовки для cookie
+                csrftoken и серверной сессии sessionid. Обе cookie используют
+                SameSite=Lax и Secure вне локального режима. У sessionid есть HttpOnly.
+              schema:
+                type: string
+            Vary:
+              $ref: '#/components/headers/VaryCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignedInSession'
+        '400':
+          description: Неверный JSON или недопустимые поля
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Проверьте имя пользователя и пароль.
+        '401':
+          description: Django отклонил учётные данные
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Не удалось войти. Проверьте данные.
+        '403':
+          $ref: '#/components/responses/CsrfRejected'
+        '429':
+          description: Вход заблокирован после пяти неудачных попыток для сочетания имени и IP-адреса
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Слишком много попыток. Повторите вход позже.
+  /api/auth/logout:
+    post:
+      operationId: signOut
+      summary: Выйти
+      description: >
+        Удаляет действующую серверную сессию. При корректном CSRF гостевой
+        запрос также возвращает 200. Тело запроса необязательно.
+      security:
+        - csrfCookie: []
+          csrfHeader: []
+      responses:
+        '200':
+          description: Запрос завершён без активной сессии
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Set-Cookie:
+              description: Удаляет cookie sessionid, если она передана в запросе.
+              schema:
+                type: string
+            Vary:
+              $ref: '#/components/headers/VaryCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnonymousSession'
+        '403':
+          $ref: '#/components/responses/CsrfRejected'
+  /health/live:
+    get:
+      operationId: checkLiveness
+      summary: Проверить, отвечает ли приложение
+      security: []
+      responses:
+        '200':
+          description: Приложение отвечает
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Live'
+  /health/ready:
+    get:
+      operationId: checkReadiness
+      summary: Проверить доступность таблицы целей
+      security: []
+      responses:
+        '200':
+          description: Запрос к таблице pension_goal выполнен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ready'
+        '503':
+          description: Запрос к таблице pension_goal завершился ошибкой базы данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unavailable'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: sessionid
+      description: Идентификатор серверной сессии в HttpOnly cookie.
+    csrfCookie:
+      type: apiKey
+      in: cookie
+      name: csrftoken
+      description: Браузер получает cookie через GET /api/auth/session.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRFToken
+      description: Приложение передаёт актуальное значение cookie csrftoken.
+  headers:
+    NoStore:
+      description: Отключает кэширование ответа API.
+      schema:
+        type: string
+        const: no-store, private
+    VaryCookie:
+      description: Ответ зависит от cookie запроса.
+      schema:
+        type: string
+        example: Cookie
+  responses:
+    CsrfRejected:
+      description: Запрос отклонён проверкой CSRF
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Сессия устарела. Обновите страницу и повторите действие.
+  schemas:
+    User:
+      type: object
+      required: [username]
+      properties:
+        username:
+          type: string
+      additionalProperties: false
+    LoginInput:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 150
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 1
+          maxLength: 1024
+    Session:
+      oneOf:
+        - $ref: '#/components/schemas/SignedInSession'
+        - $ref: '#/components/schemas/AnonymousSession'
+    SignedInSession:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+      additionalProperties: false
+    AnonymousSession:
+      type: object
+      required: [user]
+      properties:
+        user:
+          type: 'null'
+      additionalProperties: false
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+      additionalProperties: false
+    Live:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ok
+      additionalProperties: false
+    Ready:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ready
+      additionalProperties: false
+    Unavailable:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: unavailable
+      additionalProperties: false

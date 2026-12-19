@@ -1,85 +1,243 @@
-import { formatMoney, formatMonth, exceedsAmount } from './answers';
+import { durationMonths, exceedsAmount, formatDuration, formatMoney, formatMonth } from './answers';
 import type { Answers } from './answers';
 import type { OnboardingPreview } from '../../shared/api/client';
+import type { ReactNode } from 'react';
+import { MoneyPath } from './MoneyPath';
 
-export function Result({ answers, result }: { answers: Answers; result: OnboardingPreview }) {
+export function Result({
+  answers,
+  result,
+  actions,
+  onTryRequiredContribution,
+  onGuide,
+}: {
+  answers: Answers;
+  result: OnboardingPreview;
+  actions: ReactNode;
+  onTryRequiredContribution: (() => void) | null;
+  onGuide: () => void;
+}) {
   const required = result.required_monthly_contribution;
-  const beyondBudget = required !== null && exceedsAmount(required, result.monthly_budget);
+  const beyondBudget =
+    result.monthly_budget !== null &&
+    required !== null &&
+    exceedsAmount(required, result.monthly_budget);
   const hasShortfall = result.capital_shortfall !== '0.00';
-  let adjustment = 'Если начать выплаты позже, появится время накопить.';
-  if (result.monthly_budget === '0.00' && result.projected_capital === '0.00') {
-    adjustment = 'Сейчас после расходов нет денег на взнос. Проверь доход и расходы в плане.';
-  } else if (beyondBudget) {
-    adjustment = `Нужный взнос выше остатка после расходов (${formatMoney(result.monthly_budget)} в месяц). Попробуй начать выплаты позже или снизить цель.`;
-  } else if (required !== null) {
-    adjustment = `Попробуй увеличить взнос до ${formatMoney(required)} в месяц или начать выплаты позже.`;
+  const payoutStartsNow = result.months_to_payout === 0;
+  const hasFutureContributions = !payoutStartsNow && answers.contribution !== '0.00';
+  const inflation = result.annual_inflation_percent?.replace(/\.00$/, '').replace('.', ',');
+  const months = durationMonths(answers);
+  const payoutPeriod = months === null ? '' : formatDuration(months);
+
+  let adjustment = 'Можно пересмотреть сумму или дату начала выплат.';
+  if (!payoutStartsNow && beyondBudget && result.monthly_budget !== null) {
+    adjustment = `Нужный взнос выше указанного свободного бюджета (${formatMoney(result.monthly_budget)} в месяц). Можно проверить более поздний срок или другую цель.`;
+  } else if (!payoutStartsNow && required !== null) {
+    adjustment = `Для достижения цели при этих условиях нужен взнос ${formatMoney(required)} в месяц.`;
   }
+
   return (
-    <>
-      <p className="step-description">
-        Начало выплат {formatMonth(answers.start)}. Срок {answers.duration} мес.
-      </p>
+    <div className="result-overview">
       <div className="result-hero">
-        <p>Столько можно брать из накоплений в месяц</p>
-        <strong>{formatMoney(result.projected_monthly_income)}</strong>
-        <span>
-          Твоя цель {formatMoney(answers.target)} в месяц. С каждой выплатой капитал уменьшается.
-        </span>
+        <div>
+          <p>Личная пенсия из накоплений в месяц</p>
+          <strong className="result-hero-value">
+            {formatMoney(result.projected_monthly_income)}
+          </strong>
+          <div className="result-payout-basis">
+            <p>
+              <strong>В сегодняшних рублях.</strong> По плану выплаты растут вместе с ценами, чтобы
+              сохранять покупательную способность.
+            </p>
+            {result.inflation_scenario === 'cbr-2026-12-18' && (
+              <p>
+                При инфляции 4% в год через 10 лет на <strong>{formatMoney('44400')}</strong> можно
+                будет купить примерно столько же, сколько на <strong>{formatMoney('30000')}</strong>{' '}
+                сегодня.
+              </p>
+            )}
+            {hasFutureContributions && (
+              <p>
+                <strong>Ежемесячный взнос остаётся фиксированным.</strong> Расчёт учитывает, что с
+                ростом цен на тот же взнос можно купить меньше.
+              </p>
+            )}
+          </div>
+          {inflation && (
+            <p className="estimate-basis">
+              В расчёте инфляция {inflation}% в год на весь срок. Предполагаем, что доход от
+              вложений после налогов и комиссий покрывает рост цен. За основу взяли{' '}
+              <a
+                href="https://www.cbr.ru/press/pr/?file=18122026_133000key.htm"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Прогноз Банка России от 18 декабря 2026 года (новая вкладка)"
+              >
+                прогноз Банка России от 18 декабря 2026 года
+              </a>
+              .
+            </p>
+          )}
+          <p className="estimate-basis">
+            Фактический доход по облигациям зависит от цены покупки, срока, налогов и комиссий.
+          </p>
+        </div>
+        <dl className="result-comparison">
+          <div>
+            <dt>Ваша цель</dt>
+            <dd>{formatMoney(answers.target)}</dd>
+          </div>
+          {result.monthly_income_shortfall !== '0.00' && (
+            <div>
+              <dt>Не хватает в месяц</dt>
+              <dd>{formatMoney(result.monthly_income_shortfall)}</dd>
+            </div>
+          )}
+        </dl>
       </div>
-      <dl className="result-metrics">
+      <dl className="result-timeline">
         <div>
-          <dt>Капитал к началу выплат</dt>
-          <dd>{formatMoney(result.projected_capital)}</dd>
+          <dt>Период накоплений</dt>
+          <dd>
+            {payoutStartsNow
+              ? 'Выплаты начинаются сейчас'
+              : formatDuration(result.months_to_payout)}
+          </dd>
         </div>
         <div>
-          <dt>Капитал для цели</dt>
-          <dd>{formatMoney(result.required_capital)}</dd>
+          <dt>Начало выплат</dt>
+          <dd>{formatMonth(answers.start)}</dd>
         </div>
         <div>
-          <dt>Твой взнос в месяц</dt>
-          <dd>{formatMoney(answers.contribution)}</dd>
-        </div>
-        <div>
-          <dt>Взнос в месяц для цели</dt>
-          <dd>{required === null ? 'Нет времени на взносы' : formatMoney(required)}</dd>
+          <dt>Период выплат</dt>
+          <dd>{payoutPeriod}</dd>
         </div>
       </dl>
       {!hasShortfall ? (
         <p className="result-note result-note-covered">
-          Накоплений и выбранного взноса хватает для цели.
+          По расчёту накоплений хватит для выплат в указанном размере и на выбранный срок.
         </p>
       ) : (
-        <p className="result-note">
-          <strong>
-            К началу выплат не хватает{' '}
-            <span className="result-amount">{formatMoney(result.capital_shortfall)}</span>.
-          </strong>{' '}
-          {adjustment}
+        <div className="result-note">
+          <p>
+            <strong>
+              {payoutStartsNow ? 'Нужно добавить сейчас' : 'К началу выплат не хватает'}{' '}
+              <span className="result-amount">{formatMoney(result.capital_shortfall)}</span>.
+            </strong>{' '}
+            {adjustment}
+          </p>
+          {onTryRequiredContribution && required !== null && (
+            <button type="button" className="action" onClick={onTryRequiredContribution}>
+              Проверить со взносом {formatMoney(required)}
+            </button>
+          )}
+        </div>
+      )}
+      {payoutStartsNow && (
+        <p className="step-description">
+          Выплаты начинаются в этом месяце. В расчёт входят только стартовые накопления.
         </p>
       )}
+      <MoneyPath result={result} answers={answers} />
+      <section className="result-investments" aria-labelledby="result-investments-title">
+        <h2 id="result-investments-title">Как устроены накопления и выплаты</h2>
+        <div className="result-investment-steps">
+          <div>
+            <h3>ОФЗ на ИИС-3</h3>
+            <p>
+              В этом варианте вы пополняете индивидуальный инвестиционный счёт (ИИС-3) и покупаете
+              ОФЗ, облигации государства. Проценты по облигациям поступают на счёт. В конце срока
+              государство возвращает сумму по условиям выпуска. Пока копите, эти деньги можно снова
+              вкладывать в ОФЗ.
+            </p>
+          </div>
+          <div>
+            <h3>Как ОФЗ-ИН защищают от роста цен</h3>
+            <p>
+              У ОФЗ-ИН сумму, которую вернут в конце срока, пересчитывают по официальной инфляции. В
+              сценарии «инфляция + 0%» доход от вложений ровно покрывает рост цен и сохраняет
+              покупательную способность накоплений.
+            </p>
+          </div>
+          <div>
+            <h3>ИИС-3 и вычет</h3>
+            <p>
+              За взносы на ИИС-3 можно вернуть часть уплаченного подоходного налога. Чтобы сохранить
+              вычет, держите счёт открытым минимум <strong>5 лет</strong>, если открыли его в
+              2024–2026 годах. Для вывода денег обычно нужно закрыть счёт.
+            </p>
+          </div>
+        </div>
+        <button type="button" className="text-button guide-link" onClick={onGuide}>
+          Налоги и ИИС-3
+        </button>
+      </section>
+      {actions}
+      <div className="result-progress">
+        <div className="result-progress-label">
+          <span>Капитал к началу выплат</span>
+          <strong>{result.capital_progress_percent}% от цели</strong>
+        </div>
+        <progress
+          aria-label="Доля прогнозного капитала от необходимого"
+          value={result.capital_progress_percent}
+          max={100}
+        />
+        <dl className="result-metrics">
+          <div>
+            <dt>Накопится</dt>
+            <dd>{formatMoney(result.projected_capital)}</dd>
+          </div>
+          <div>
+            <dt>Нужно для цели</dt>
+            <dd>{formatMoney(result.required_capital)}</dd>
+          </div>
+          {!payoutStartsNow && required !== null && (
+            <>
+              <div>
+                <dt>Ваш взнос в месяц</dt>
+                <dd>{formatMoney(answers.contribution)}</dd>
+              </div>
+              <div>
+                <dt>Взнос в месяц для цели</dt>
+                <dd>{formatMoney(required)}</dd>
+              </div>
+            </>
+          )}
+        </dl>
+      </div>
       <details className="calculation-note">
         <summary>Как это рассчитано</summary>
         <dl className="result-formulas">
           <div>
             <dt>Что накопится</dt>
             <dd>
-              {formatMoney(answers.savings)} + {formatMoney(answers.contribution)} ×{' '}
-              {result.months_to_payout} мес. = {formatMoney(result.projected_capital)}
+              {payoutStartsNow ? (
+                formatMoney(result.projected_capital)
+              ) : (
+                <>
+                  {formatMoney(answers.savings)} +{' '}
+                  {formatMoney(result.money_path.total_contributions)} после поправки на инфляцию ={' '}
+                  {formatMoney(result.projected_capital)}
+                </>
+              )}
             </dd>
           </div>
           <div>
             <dt>Сколько нужно для цели</dt>
             <dd>
-              {formatMoney(answers.target)} × {answers.duration} мес. ={' '}
-              {formatMoney(result.required_capital)}
+              {formatMoney(answers.target)} × {months} мес. = {formatMoney(result.required_capital)}
             </dd>
           </div>
         </dl>
+        {!payoutStartsNow && (
+          <p>
+            Вы вносите {formatMoney(answers.contribution)} в месяц. Сначала переводим каждый из{' '}
+            {result.months_to_payout} взносов в сегодняшние рубли, затем складываем.
+          </p>
+        )}
         <p>Делим накопленный капитал на число выплат. Сумму выплаты округляем вниз до копейки.</p>
       </details>
-      <p className="plan-assumptions">
-        Ориентир при доходности 0%, без учёта инфляции, налогов на инвестиции, вычетов и выплат СФР.
-      </p>
-    </>
+    </div>
   );
 }

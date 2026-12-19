@@ -1,14 +1,17 @@
+from datetime import date
 from functools import wraps
-from uuid import UUID
+from typing import Annotated
+from urllib.parse import unquote
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from django.core.exceptions import RequestDataTooBig
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_protect
-from ninja import NinjaAPI, Query, Status
+from ninja import Header, NinjaAPI, Query, Status
 from ninja.decorators import decorate_view
-from ninja.errors import ValidationError
+from ninja.errors import HttpError, ValidationError
 from ninja.security import django_auth
 
 from pension.models import Goal
@@ -38,6 +41,27 @@ CONFIRMATION_REQUEST_ERRORS = {
     422: "Проверьте UUID цели и передайте только confirmed: true.",
 }
 
+ExpectedAccount = Annotated[str | None, Header(alias="X-Expected-Account", max_length=1800)]
+
+
+def verify_expected_account(request, expected_account: str | None) -> None:
+    if expected_account is not None and unquote(expected_account) != request.user.get_username():
+        raise HttpError(401, "Сессия изменилась. Войдите снова.")
+
+
+def checked_payout_start(start: date) -> date:
+    if start < timezone.now().date().replace(day=1):
+        raise ValidationError(
+            [
+                {
+                    "loc": ["body", "payload", "payout_start"],
+                    "msg": "Выберите текущий или будущий месяц.",
+                    "type": "value_error",
+                }
+            ]
+        )
+    return start
+
 
 def format_confirmation_errors(view):
     @wraps(view)
@@ -59,14 +83,39 @@ def format_confirmation_errors(view):
 
 
 @api.get("goals", response=GoalPage, operation_id="listGoals")
-def list_goals(request, offset: int = Query(0, ge=0, le=100_000)):
+def list_goals(
+    request, offset: int = Query(0, ge=0, le=100_000), expected_account: ExpectedAccount = None
+):
+    verify_expected_account(request, expected_account)
     rows = list(Goal.objects.filter(owner=request.user)[offset : offset + 51])
     return {"items": rows[:50], "has_more": len(rows) > 50}
 
 
-@api.post("goals", response={201: GoalOutput}, operation_id="createGoal")
-def create_goal(request, payload: GoalInput):
-    goal = Goal.objects.create(owner=request.user, **payload.model_dump())
+@api.post(
+    "goals",
+    response={201: GoalOutput, 409: Error, 422: RequestValidationError},
+    operation_id="createGoal",
+)
+def create_goal(
+    request,
+    payload: GoalInput,
+    idempotency_key: Annotated[UUID | None, Header(alias="Idempotency-Key")] = None,
+    expected_account: ExpectedAccount = None,
+):
+    verify_expected_account(request, expected_account)
+    fields = payload.model_dump()
+    if idempotency_key is None:
+        checked_payout_start(payload.payout_start)
+        return Status(201, Goal.objects.create(owner=request.user, **fields))
+
+    goal_id = uuid5(NAMESPACE_URL, f"ai-pension/goals/{request.user.pk}/{idempotency_key}")
+    goal, created = Goal.objects.get_or_create(
+        id=goal_id,
+        owner=request.user,
+        defaults=fields | {"payout_start": lambda: checked_payout_start(payload.payout_start)},
+    )
+    if not created and any(getattr(goal, name) != value for name, value in fields.items()):
+        return Status(409, {"message": "Для изменённых параметров нужен новый запрос сохранения."})
     return Status(201, goal)
 
 
@@ -91,11 +140,14 @@ def create_goal(request, payload: GoalInput):
 )
 @decorate_view(format_confirmation_errors)
 @transaction.atomic
-def confirm_goal(request, goal_id: UUID, payload: Confirmation):
+def confirm_goal(
+    request, goal_id: UUID, payload: Confirmation, expected_account: ExpectedAccount = None
+):
+    verify_expected_account(request, expected_account)
     goal = get_object_or_404(Goal.objects.select_for_update(), id=goal_id, owner=request.user)
-    if goal.payout_start < timezone.now().date().replace(day=1):
-        return Status(409, {"message": "Дата цели устарела. Создайте новый черновик."})
     if goal.confirmed_at is None:
+        if goal.payout_start < timezone.now().date().replace(day=1):
+            return Status(409, {"message": "Дата цели устарела. Создайте новый черновик."})
         goal.confirmed_at = timezone.now()
         goal.save(update_fields=["confirmed_at"])
     return goal

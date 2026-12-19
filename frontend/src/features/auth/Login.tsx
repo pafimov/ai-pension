@@ -1,5 +1,5 @@
 import { formValue } from '../../shared/ui/formValue';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../../shared/api/client';
 import type { Session } from '../../shared/api/client';
 import { Feedback } from '../../shared/ui/Feedback';
@@ -12,9 +12,12 @@ export function Login({
 }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) return;
     const data = new FormData(event.currentTarget);
+    submitting.current = true;
     setBusy(true);
     setError('');
     try {
@@ -23,6 +26,7 @@ export function Login({
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не удалось войти');
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -32,6 +36,7 @@ export function Login({
         void submit(event);
       }}
     >
+      <p>Самостоятельная регистрация пока недоступна. Рассчитать пенсию можно без аккаунта.</p>
       <label>
         Имя пользователя
         <input name="username" autoComplete="username" required maxLength={150} />

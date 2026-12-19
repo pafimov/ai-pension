@@ -116,6 +116,25 @@ export interface components {
             /** Has More */
             has_more: boolean;
         };
+        /** Error */
+        Error: {
+            /** Message */
+            message: string;
+        };
+        /** RequestValidationError */
+        RequestValidationError: {
+            /** Detail */
+            detail: components["schemas"]["ValidationIssue"][];
+        };
+        /** ValidationIssue */
+        ValidationIssue: {
+            /** Loc */
+            loc: (string | number)[];
+            /** Msg */
+            msg: string;
+            /** Type */
+            type: string;
+        };
         /** GoalInput */
         GoalInput: {
             /** Monthly Income */
@@ -139,11 +158,6 @@ export interface components {
             /** Risk Notes */
             risk_notes: string;
         };
-        /** Error */
-        Error: {
-            /** Message */
-            message: string;
-        };
         /** Confirmation */
         Confirmation: {
             /**
@@ -157,20 +171,6 @@ export interface components {
             /** Monthly Budget */
             monthly_budget: string;
         };
-        /** RequestValidationError */
-        RequestValidationError: {
-            /** Detail */
-            detail: components["schemas"]["ValidationIssue"][];
-        };
-        /** ValidationIssue */
-        ValidationIssue: {
-            /** Loc */
-            loc: (string | number)[];
-            /** Msg */
-            msg: string;
-            /** Type */
-            type: string;
-        };
         /** OnboardingBudgetInput */
         OnboardingBudgetInput: {
             /** Take Home Income */
@@ -178,10 +178,39 @@ export interface components {
             /** Monthly Expenses */
             monthly_expenses: string;
         };
+        /** MoneyPath */
+        MoneyPath: {
+            /** Total Contributions */
+            total_contributions: string;
+            /** Total Payouts */
+            total_payouts: string;
+            /** Remaining Capital */
+            remaining_capital: string;
+            /** Points */
+            points: components["schemas"]["MoneyPathPoint"][];
+        };
+        /** MoneyPathPoint */
+        MoneyPathPoint: {
+            /** Months Elapsed */
+            months_elapsed: number;
+            /**
+             * At
+             * Format: date
+             */
+            at: string;
+            /** Capital */
+            capital: string;
+            /** Paid */
+            paid: string;
+            /** Contributed */
+            contributed: string;
+            /** Capital Height Bps */
+            capital_height_bps: number;
+        };
         /** OnboardingPreview */
         OnboardingPreview: {
             /** Monthly Budget */
-            monthly_budget: string;
+            monthly_budget: string | null;
             /**
              * As Of
              * Format: date
@@ -199,13 +228,18 @@ export interface components {
             required_monthly_contribution: string | null;
             /** Capital Shortfall */
             capital_shortfall: string;
+            /** Monthly Income Shortfall */
+            monthly_income_shortfall: string;
+            /** Capital Progress Percent */
+            capital_progress_percent: number;
+            money_path: components["schemas"]["MoneyPath"];
+            /** Annual Inflation Percent */
+            annual_inflation_percent?: string | null;
+            /** Inflation Scenario */
+            inflation_scenario?: "cbr-2026-12-18" | null;
         };
         /** OnboardingPreviewInput */
         OnboardingPreviewInput: {
-            /** Take Home Income */
-            take_home_income: string;
-            /** Monthly Expenses */
-            monthly_expenses: string;
             /**
              * Confirmed
              * @constant
@@ -224,6 +258,14 @@ export interface components {
             initial_capital: string;
             /** Monthly Contribution */
             monthly_contribution: string;
+            /** Contribution Mode */
+            contribution_mode?: "direct" | null;
+            /** Take Home Income */
+            take_home_income?: string | null;
+            /** Monthly Expenses */
+            monthly_expenses?: string | null;
+            /** Inflation Scenario */
+            inflation_scenario?: "cbr-2026-12-18" | null;
         };
     };
     responses: never;
@@ -239,7 +281,9 @@ export interface operations {
             query?: {
                 offset?: number;
             };
-            header?: never;
+            header?: {
+                "X-Expected-Account"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -259,7 +303,10 @@ export interface operations {
     createGoal: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+                "X-Expected-Account"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -278,12 +325,31 @@ export interface operations {
                     "application/json": components["schemas"]["GoalOutput"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestValidationError"];
+                };
+            };
         };
     };
     confirmGoal: {
         parameters: {
             query?: never;
             header: {
+                "X-Expected-Account"?: string | null;
                 "X-CSRFToken": string;
             };
             path: {
