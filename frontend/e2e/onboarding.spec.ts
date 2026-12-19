@@ -150,6 +150,12 @@ for (const { name, viewport, isMobile } of viewports) {
       await expect(
         explanation.getByRole('heading', { name: 'Что происходит с данными', exact: true }),
       ).toBeVisible();
+      const investing = page.getByRole('region', { name: 'Куда можно вложить накопления' });
+      await expect(
+        investing.getByText(/Планируем добавить переход к открытию ИИС-3/),
+      ).toBeVisible();
+      await expect(investing.getByText(/государству.*надёжных облигаций в рублях/)).toBeVisible();
+      await expect(investing.getByText(/сохранить льготу.*5 лет.*2026.*6 лет/)).toBeVisible();
       await expectNoOverflow(page, viewport.width);
 
       await page.getByRole('button', { name: 'Составить свой план', exact: true }).click();
