@@ -2,22 +2,30 @@
   {
     "source": "new2.1_PRD.docx",
     "sha256": "f6390b3ecd4ac22865d6915593c854b71a817d13249b54d8f158344a98090ed6",
-    "normalized": "PRD.md"
+    "document": "PRD.md",
+    "original_markdown": "967ddd59220b20cf4083cd42874e137f87097435:docs/product/sources/PRD.md",
+    "notes": "SHA-256 относится к исходному DOCX. Рабочая редакция уточняет vision.md."
   },
   {
     "source": "new2.2_SRS.docx",
     "sha256": "0db82d1c7e1380e7eae82f4e93befb648055c1877c616f39dcf4ab24232fdb93",
-    "normalized": "SRS.md"
+    "document": "SRS.md",
+    "original_markdown": "967ddd59220b20cf4083cd42874e137f87097435:docs/product/sources/SRS.md",
+    "notes": "SHA-256 относится к исходному DOCX. Рабочая редакция уточняет vision.md."
   },
   {
     "source": "new2.3_UserStories.docx",
     "sha256": "3ec136605c9444b24fa0383f82f1886273265e5677f0076d30a6c0bc23c848bf",
-    "normalized": "UserStories.md"
+    "document": "UserStories.md",
+    "original_markdown": "967ddd59220b20cf4083cd42874e137f87097435:docs/product/sources/UserStories.md",
+    "notes": "SHA-256 относится к исходному DOCX. Рабочая редакция уточняет vision.md."
   },
   {
     "source": "new2.4_RTM.docx",
     "sha256": "c415017d83b9b8776f9f36c37af64059dad8ec2dd0d4d028b9f672b771a4bde6",
-    "normalized": "RTM.md"
+    "document": "RTM.md",
+    "original_markdown": "967ddd59220b20cf4083cd42874e137f87097435:docs/product/sources/RTM.md",
+    "notes": "SHA-256 относится к исходному DOCX. Собирается из действующих требований и связей."
   },
   {
     "source": "newРоадмап.xlsx",

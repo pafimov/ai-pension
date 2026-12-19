@@ -1,10 +1,10 @@
 UV ?= uv
 PYTHON ?= python3
-.PHONY: help init-env install up down logs user url check backend-check frontend-check format db-docs db-docs-check \
+.PHONY: help init-env install up down logs user url check backend-check frontend-check format db-docs db-docs-check requirements requirements-check \
 	contract contract-check swagger board board-check task desk demo e2e e2e-guest \
 	hooks hooks-check index-check lock-check infra-check base-check
 help:
-	@echo "init-env install up url user check contract db-docs swagger board task desk demo e2e e2e-guest down logs hooks hooks-check"
+	@echo "init-env install up url user check contract db-docs requirements swagger board task desk demo e2e e2e-guest down logs hooks hooks-check"
 init-env:
 	$(PYTHON) scripts/init_env.py
 lock-check:
@@ -44,14 +44,18 @@ else
 endif
 swagger:
 	node scripts/build_swagger.mjs
-board:
+requirements:
+	node scripts/delivery-plan/requirements.mjs
+requirements-check:
+	node scripts/delivery-plan/requirements.mjs --check
+board: requirements
 	node scripts/delivery-plan/build.mjs
 demo: board swagger
 task:
 	node scripts/delivery-plan/task.mjs $(ARGS)
 desk:
 	node scripts/delivery-plan/task.mjs serve
-board-check:
+board-check: requirements-check
 	node scripts/delivery-plan/build.mjs --check
 	node scripts/build_swagger.mjs --check
 	node --test scripts/delivery-plan/*.test.mjs
