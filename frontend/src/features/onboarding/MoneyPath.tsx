@@ -187,7 +187,7 @@ export function MoneyPath({ result, answers }: { result: OnboardingPreview; answ
             <strong>{formatMoney(start.capital)}</strong>
             <p>
               {accumulation > 0
-                ? `Взносы за весь период ${formatMoney(path.total_contributions)}`
+                ? `Взносы в сегодняшних рублях ${formatMoney(path.total_contributions)}`
                 : 'Выплаты начинаются сейчас.'}
             </p>
           </dd>

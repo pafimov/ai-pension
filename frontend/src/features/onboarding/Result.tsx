@@ -24,6 +24,8 @@ export function Result({
     exceedsAmount(required, result.monthly_budget);
   const hasShortfall = result.capital_shortfall !== '0.00';
   const payoutStartsNow = result.months_to_payout === 0;
+  const hasFutureContributions = !payoutStartsNow && answers.contribution !== '0.00';
+  const inflation = result.annual_inflation_percent?.replace(/\.00$/, '').replace('.', ',');
   const months = durationMonths(answers);
   const payoutPeriod = months === null ? '' : formatDuration(months);
 
@@ -43,8 +45,32 @@ export function Result({
             {formatMoney(result.projected_monthly_income)}
           </strong>
           <p className="estimate-basis">
-            В сегодняшних рублях. Предполагаем, что доход от вложений после налогов и комиссий ровно
-            покрывает рост цен.
+            В сегодняшних рублях. По плану выплаты растут вместе с ценами, чтобы на них можно было
+            купить столько же, сколько сегодня. Предполагаем, что доход от вложений после налогов и
+            комиссий покрывает инфляцию.
+          </p>
+          {hasFutureContributions && (
+            <p className="estimate-basis">
+              Ежемесячный взнос остаётся фиксированным. Расчёт учитывает, что с ростом цен на тот же
+              взнос можно купить меньше.
+            </p>
+          )}
+          {inflation && (
+            <p className="estimate-basis">
+              В расчёте инфляция {inflation}% в год на весь срок. За основу взяли{' '}
+              <a
+                href="https://www.cbr.ru/press/pr/?file=18122026_133000key.htm"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Прогноз Банка России от 18 декабря 2026 года (новая вкладка)"
+              >
+                прогноз Банка России от 18 декабря 2026 года
+              </a>
+              .
+            </p>
+          )}
+          <p className="estimate-basis">
+            Фактический доход по облигациям зависит от цены покупки, срока, налогов и комиссий.
           </p>
         </div>
         <dl className="result-comparison">
@@ -103,6 +129,7 @@ export function Result({
           Выплаты начинаются в этом месяце. В расчёт входят только стартовые накопления.
         </p>
       )}
+      <MoneyPath result={result} answers={answers} />
       <section className="result-investments" aria-labelledby="result-investments-title">
         <h2 id="result-investments-title">Как устроены накопления и выплаты</h2>
         <div className="result-investment-steps">
@@ -116,32 +143,26 @@ export function Result({
             </p>
           </div>
           <div>
-            <h3>Инфляция + 0%</h3>
+            <h3>Как ОФЗ-ИН защищают от роста цен</h3>
             <p>
               У ОФЗ-ИН сумму, которую вернут в конце срока, пересчитывают по официальной инфляции. В
-              расчёте мы предполагаем, что вложения после налогов и комиссий ровно покрывают рост
-              цен. Поэтому мы показываем взносы, накопления и пенсию в сегодняшних рублях.
+              сценарии «инфляция + 0%» доход от вложений ровно покрывает рост цен и сохраняет
+              покупательную способность накоплений.
             </p>
           </div>
           <div>
-            <h3>Выплаты из накоплений</h3>
+            <h3>ИИС-3 и вычет</h3>
             <p>
-              Для вывода денег с ИИС-3 обычно нужно закрыть счёт. Чтобы сохранить вычеты, проверьте
-              минимальный срок по вашему счёту. Когда деньги доступны, их можно постепенно тратить
-              по плану выплат.
+              За взносы на ИИС-3 можно вернуть часть уплаченного подоходного налога. Чтобы сохранить
+              вычет, держите счёт открытым минимум 5 лет, если открыли его в 2024–2026 годах. Для
+              вывода денег обычно нужно закрыть счёт.
             </p>
           </div>
         </div>
-        <p className="result-investment-note">
-          В этом сценарии фактические взносы и выплаты растут вместе с ценами. Так на них можно
-          купить столько же, сколько сегодня. Доход по конкретным облигациям зависит от цены
-          покупки, сроков, налогов и комиссий.
-        </p>
         <button type="button" className="text-button guide-link" onClick={onGuide}>
           Налоги и ИИС-3
         </button>
       </section>
-      <MoneyPath result={result} answers={answers} />
       {actions}
       <div className="result-progress">
         <div className="result-progress-label">
@@ -186,8 +207,9 @@ export function Result({
                 formatMoney(result.projected_capital)
               ) : (
                 <>
-                  {formatMoney(answers.savings)} + {formatMoney(answers.contribution)} ×{' '}
-                  {result.months_to_payout} мес. = {formatMoney(result.projected_capital)}
+                  {formatMoney(answers.savings)} +{' '}
+                  {formatMoney(result.money_path.total_contributions)} после поправки на инфляцию ={' '}
+                  {formatMoney(result.projected_capital)}
                 </>
               )}
             </dd>
@@ -199,6 +221,12 @@ export function Result({
             </dd>
           </div>
         </dl>
+        {!payoutStartsNow && (
+          <p>
+            Вы вносите {formatMoney(answers.contribution)} в месяц. Сначала переводим каждый из{' '}
+            {result.months_to_payout} взносов в сегодняшние рубли, затем складываем.
+          </p>
+        )}
         <p>Делим накопленный капитал на число выплат. Сумму выплаты округляем вниз до копейки.</p>
       </details>
     </div>

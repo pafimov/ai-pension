@@ -233,6 +233,10 @@ export interface components {
             /** Capital Progress Percent */
             capital_progress_percent: number;
             money_path: components["schemas"]["MoneyPath"];
+            /** Annual Inflation Percent */
+            annual_inflation_percent?: string | null;
+            /** Inflation Scenario */
+            inflation_scenario?: "cbr-2026-12-18" | null;
         };
         /** OnboardingPreviewInput */
         OnboardingPreviewInput: {
@@ -260,6 +264,8 @@ export interface components {
             take_home_income?: string | null;
             /** Monthly Expenses */
             monthly_expenses?: string | null;
+            /** Inflation Scenario */
+            inflation_scenario?: "cbr-2026-12-18" | null;
         };
     };
     responses: never;

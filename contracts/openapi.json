@@ -778,6 +778,29 @@
           },
           "money_path": {
             "$ref": "#/components/schemas/MoneyPath"
+          },
+          "annual_inflation_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Inflation Percent"
+          },
+          "inflation_scenario": {
+            "anyOf": [
+              {
+                "const": "cbr-2026-12-18",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inflation Scenario"
           }
         },
         "required": [
@@ -865,6 +888,18 @@
               }
             ],
             "title": "Monthly Expenses"
+          },
+          "inflation_scenario": {
+            "anyOf": [
+              {
+                "const": "cbr-2026-12-18",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inflation Scenario"
           }
         },
         "required": [

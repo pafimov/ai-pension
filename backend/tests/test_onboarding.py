@@ -71,6 +71,8 @@ def test_guest_gets_preview_without_account_or_storage(guest):
         "capital_shortfall": "24000.00",
         "monthly_income_shortfall": "2000.00",
         "capital_progress_percent": 80,
+        "annual_inflation_percent": None,
+        "inflation_scenario": None,
         "money_path": {
             "total_contributions": "96000.00",
             "total_payouts": "96000.00",
@@ -154,6 +156,8 @@ def test_direct_contribution_supports_a_long_horizon_without_budget_disclosure(g
         "capital_shortfall": "2200000.00",
         "monthly_income_shortfall": "9166.67",
         "capital_progress_percent": 69,
+        "annual_inflation_percent": None,
+        "inflation_scenario": None,
         "money_path": {
             "total_contributions": "4500000.00",
             "total_payouts": "4999999.20",
@@ -176,6 +180,72 @@ def test_direct_contribution_supports_a_long_horizon_without_budget_disclosure(g
     assert not Session.objects.exists()
 
 
+def test_fixed_contributions_and_payouts_are_valued_at_todays_prices(guest):
+    response = post(
+        guest,
+        PREVIEW_URL,
+        {
+            "confirmed": True,
+            "monthly_income": "120000.00",
+            "payout_start": "2051-12-01",
+            "payout_months": 240,
+            "initial_capital": "1200000.00",
+            "monthly_contribution": "80000.00",
+            "contribution_mode": "direct",
+            "inflation_scenario": "cbr-2026-12-18",
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["inflation_scenario"] == "cbr-2026-12-18"
+    assert result["annual_inflation_percent"] == "4.00"
+    assert result["projected_capital"] == "16470198.34"
+    assert result["projected_monthly_income"] == "68625.82"
+    assert result["required_capital"] == "28800000.00"
+    assert result["required_monthly_contribution"] == "144595.38"
+    assert result["capital_shortfall"] == "12329801.66"
+    assert result["monthly_income_shortfall"] == "51374.18"
+    assert result["capital_progress_percent"] == 57
+
+    path = result["money_path"]
+    assert path["total_contributions"] == "15270198.34"
+    assert path["total_payouts"] == "16470196.80"
+    assert path["remaining_capital"] == "1.54"
+    assert path["points"][1] == money_path_point(
+        75, "2033-03-01", "6512499.98", "0.00", "5312499.98", 3954
+    )
+    assert path["points"][4] == money_path_point(
+        300, "2051-12-01", "16470198.34", "0.00", "15270198.34", 10000
+    )
+    assert path["points"][5] == money_path_point(
+        301, "2052-01-01", "16401572.52", "68625.82", "15270198.34", 9958
+    )
+    assert path["points"][-1] == money_path_point(
+        540, "2071-12-01", "1.54", "16470196.80", "15270198.34", 0
+    )
+
+
+def test_existing_savings_keep_their_purchasing_power_without_new_contributions(guest):
+    response = post(
+        guest,
+        PREVIEW_URL,
+        preview_payload(
+            payout_start="2051-12-01",
+            initial_capital="120000.00",
+            monthly_contribution="0.00",
+            inflation_scenario="cbr-2026-12-18",
+        ),
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["projected_capital"] == "120000.00"
+    assert result["projected_monthly_income"] == "10000.00"
+    assert result["required_monthly_contribution"] == "0.00"
+    assert result["monthly_budget"] == "11500.30"
+    assert result["money_path"]["total_contributions"] == "0.00"
+    assert result["money_path"]["total_payouts"] == "120000.00"
+
+
 def test_direct_mode_rejects_mixed_or_incomplete_budget_input(guest):
     assert post(guest, PREVIEW_URL, preview_payload(contribution_mode="direct")).status_code == 422
     data = preview_payload()
@@ -189,9 +259,16 @@ def test_direct_mode_rejects_mixed_or_incomplete_budget_input(guest):
     ("initial", "expected_monthly", "shortfall"),
     [("90000.00", None, "30000.00"), ("120000.00", "0.00", "0.00")],
 )
-def test_payouts_start_this_month(guest, initial, expected_monthly, shortfall):
+@pytest.mark.parametrize("inflation_scenario", [None, "cbr-2026-12-18"])
+def test_payouts_start_this_month(guest, initial, expected_monthly, shortfall, inflation_scenario):
     response = post(
-        guest, PREVIEW_URL, preview_payload(payout_start="2026-12-01", initial_capital=initial)
+        guest,
+        PREVIEW_URL,
+        preview_payload(
+            payout_start="2026-12-01",
+            initial_capital=initial,
+            inflation_scenario=inflation_scenario,
+        ),
     )
     assert response.status_code == 200
     result = response.json()
@@ -280,6 +357,7 @@ def test_maximum_supported_accumulation_horizon_and_money(guest):
         {"monthly_income": "0"},
         {"monthly_contribution": "1.001"},
         {"monthly_contribution": 8000},
+        {"inflation_scenario": "unreviewed"},
         {"monthly_expenses": "-0.01"},
         {"take_home_income": "4000", "monthly_expenses": "5000"},
         {"monthly_contribution": "11500.31"},

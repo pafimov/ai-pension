@@ -269,6 +269,7 @@ export function Onboarding({
       }
       const input = {
         confirmed: true as const,
+        inflation_scenario: 'cbr-2026-12-18' as const,
         monthly_income: normalized.target,
         payout_start: `${normalized.start}-01`,
         payout_months: months,
