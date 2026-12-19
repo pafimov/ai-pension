@@ -1,10 +1,13 @@
 import json
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal as D
+from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from django.core.management import call_command
+from django.test import Client
 
 from pension.domain.scenario import calculate_scenario
 from pension.long_horizon_example import INPUTS, LIMITS, SKIPPED_COUPON, SNAPSHOT
@@ -103,9 +106,33 @@ def test_long_horizon_preview_spends_capital_and_has_distinct_results():
     assert preview.required_monthly_contribution == "22333.34"
 
 
+@pytest.mark.parametrize(
+    ("scenario", "income"), [(None, "20833.33"), ("cbr-2026-12-18", "14013.17")]
+)
+def test_d0_swagger_preview_matches_the_selected_price_scenario(scenario, income):
+    client = Client(enforce_csrf_checks=True)
+    client.get("/api/auth/session")
+    example = OnboardingPreviewInput.model_json_schema()["example"]
+    with patch("pension.api.timezone") as clock:
+        clock.now.return_value = datetime(2026, 12, 1, tzinfo=UTC)
+        response = client.post(
+            "/api/v1/onboarding/preview",
+            example | {"payout_start": "2051-12-01", "inflation_scenario": scenario},
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value,
+        )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["months_to_payout"] == 300
+    assert result["inflation_scenario"] == scenario
+    assert result["projected_monthly_income"] == income
+
+
 def test_export_long_horizon_demo_contains_all_months_and_server_preview(tmp_path):
     output = tmp_path / "data.js"
     call_command("export_long_horizon_demo", output)
+    published = Path(__file__).resolve().parents[2] / "docs/product/stage-0/prototype/data.js"
+    assert output.read_bytes() == published.read_bytes()
     source = output.read_text(encoding="utf-8")
     data = json.loads(source.removeprefix("window.PENSION_DEMO = ").removesuffix(";\n"))
     choices = {choice["key"]: choice for choice in data["choices"]}

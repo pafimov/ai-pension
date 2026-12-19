@@ -853,12 +853,13 @@
         },
         "properties": {
           "monthly_income": {
-            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "pattern": "^0*(?:[1-9][0-9]{0,13}(?:\\.[0-9]{1,2})?|0\\.(?:[1-9][0-9]?|0[1-9]))$",
             "title": "Monthly Income",
             "type": "string"
           },
           "payout_start": {
             "format": "date",
+            "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-01$",
             "title": "Payout Start",
             "type": "string"
           },
@@ -869,12 +870,12 @@
             "type": "integer"
           },
           "initial_capital": {
-            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "pattern": "^0*[0-9]{1,14}(?:\\.[0-9]{1,2})?$",
             "title": "Initial Capital",
             "type": "string"
           },
           "monthly_contribution": {
-            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "pattern": "^0*[0-9]{1,14}(?:\\.[0-9]{1,2})?$",
             "title": "Monthly Contribution",
             "type": "string"
           },
@@ -898,6 +899,7 @@
           "as_of": {
             "description": "Месяц с экрана расчёта",
             "format": "date",
+            "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-01$",
             "title": "As Of",
             "type": "string"
           },
@@ -942,12 +944,12 @@
         },
         "properties": {
           "take_home_income": {
-            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "pattern": "^0*[0-9]{1,14}(?:\\.[0-9]{1,2})?$",
             "title": "Take Home Income",
             "type": "string"
           },
           "monthly_expenses": {
-            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "pattern": "^0*[0-9]{1,14}(?:\\.[0-9]{1,2})?$",
             "title": "Monthly Expenses",
             "type": "string"
           }
@@ -973,12 +975,13 @@
         },
         "properties": {
           "monthly_income": {
-            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "pattern": "^0*(?:[1-9][0-9]{0,13}(?:\\.[0-9]{1,2})?|0\\.(?:[1-9][0-9]?|0[1-9]))$",
             "title": "Monthly Income",
             "type": "string"
           },
           "payout_start": {
             "format": "date",
+            "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-01$",
             "title": "Payout Start",
             "type": "string"
           },
@@ -989,12 +992,12 @@
             "type": "integer"
           },
           "initial_capital": {
-            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "pattern": "^0*[0-9]{1,14}(?:\\.[0-9]{1,2})?$",
             "title": "Initial Capital",
             "type": "string"
           },
           "monthly_contribution": {
-            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "pattern": "^0*[0-9]{1,14}(?:\\.[0-9]{1,2})?$",
             "title": "Monthly Contribution",
             "type": "string"
           },
@@ -1030,7 +1033,7 @@
           "take_home_income": {
             "anyOf": [
               {
-                "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+                "pattern": "^0*[0-9]{1,14}(?:\\.[0-9]{1,2})?$",
                 "type": "string"
               },
               {
@@ -1042,7 +1045,7 @@
           "monthly_expenses": {
             "anyOf": [
               {
-                "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+                "pattern": "^0*[0-9]{1,14}(?:\\.[0-9]{1,2})?$",
                 "type": "string"
               },
               {

@@ -1,4 +1,5 @@
 import type { components } from './schema';
+import type { components as service } from './service';
 export type GoalSaveInput = components['schemas']['GoalSaveInput'];
 export type GoalState = components['schemas']['GoalState'];
 export type LegacyGoalInput = components['schemas']['LegacyGoalInput'];
@@ -7,9 +8,8 @@ type OnboardingBudgetInput = components['schemas']['OnboardingBudgetInput'];
 type OnboardingBudget = components['schemas']['OnboardingBudget'];
 type OnboardingPreviewInput = components['schemas']['OnboardingPreviewInput'];
 export type OnboardingPreview = components['schemas']['OnboardingPreview'];
-export interface Session {
-  user: { username: string } | null;
-}
+export type Session = service['schemas']['Session'];
+type LoginInput = service['schemas']['LoginInput'];
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | null;
@@ -100,8 +100,11 @@ async function onboardingRequest<T>(action: 'budget' | 'preview', body: unknown)
 export const api = {
   session: () => request<Session>('/api/auth/session'),
   login: (username: string, password: string) =>
-    request<Session>('/api/auth/login', { username, password }),
-  logout: () => request<Session>('/api/auth/logout', {}),
+    request<service['schemas']['SignedInSession']>('/api/auth/login', {
+      username,
+      password,
+    } satisfies LoginInput),
+  logout: () => request<service['schemas']['AnonymousSession']>('/api/auth/logout', {}),
   goal: (expectedAccount: string) =>
     request<GoalState>('/api/v1/goal', undefined, { expectedAccount }),
   saveGoal: (goal: GoalSaveInput, idempotencyKey: string, expectedAccount: string) =>

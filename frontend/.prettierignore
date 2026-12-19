@@ -1,6 +1,7 @@
 node_modules
 dist
 src/shared/api/schema.d.ts
+src/shared/api/service.d.ts
 package-lock.json
 playwright-report
 test-results

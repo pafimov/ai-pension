@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import ROUND_CEILING, ROUND_DOWN, Context, Decimal, localcontext
+from typing import Final
 
 from pension.domain.capital import CENT, ONE, ZERO
 from pension.schemas import (
@@ -10,7 +11,7 @@ from pension.schemas import (
     OnboardingPreview,
 )
 
-ESTIMATE_VERSION = "fixed-nominal-v1"
+ESTIMATE_VERSION: Final = "fixed-nominal-v1"
 ANNUAL_INFLATION_PERCENT: dict[InflationScenario, Decimal] = {"cbr-2026-12-18": Decimal("4.00")}
 
 
