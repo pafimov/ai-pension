@@ -147,9 +147,10 @@ for (const { name, viewport, isMobile } of viewports) {
       await expect(
         explanation.getByRole('heading', { name: 'Как проверить расчёт', exact: true }),
       ).toBeVisible();
+      await expect(explanation.getByText(/округляем|сверить формулы/i)).toHaveCount(0);
       await expect(
         explanation.getByRole('heading', { name: 'Что происходит с данными', exact: true }),
-      ).toBeVisible();
+      ).toHaveCount(0);
       const investing = page.getByRole('region', { name: 'Куда можно вложить накопления' });
       await expect(
         investing.getByText('Открыть ИИС-3 в Т‑Инвестициях', { exact: true }),
@@ -362,6 +363,7 @@ for (const { name, viewport, isMobile } of viewports) {
       );
       await expect(page.getByLabel('Имя пользователя', { exact: true })).toHaveCount(0);
       await page.getByText('Как это рассчитано', { exact: true }).click();
+      await expect(page.locator('.calculation-note').getByText(/округляем/i)).toHaveCount(0);
       const formulas = page.locator('.result-formulas');
       await expect(
         page.locator('.calculation-note').getByText(/Вы вносите 126\s000\s₽ в месяц/),

@@ -80,12 +80,6 @@
   font-weight: 670;
 }
 
-.landing-method {
-  display: grid;
-  align-content: start;
-  gap: 1.4rem;
-}
-
 .landing-investing {
   padding-bottom: 0.5rem;
 }
