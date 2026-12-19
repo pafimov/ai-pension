@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -40,7 +40,9 @@ try {
   };
   const html = read('scripts/swagger.html').replace(/@@([A-Z_]+)@@/g, (_, key) => parts[key]);
   mkdirSync(outputDirectory, {recursive: true});
-  writeFileSync(new URL('swagger.html', outputDirectory), html);
+  const output = new URL(`swagger.html.${process.pid}.tmp`, outputDirectory);
+  writeFileSync(output, html);
+  renameSync(output, new URL('swagger.html', outputDirectory));
   console.log('artifacts/delivery-plan/swagger.html');
 } finally {
   rmSync(temporaryDirectory, {recursive: true, force: true});

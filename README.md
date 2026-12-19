@@ -8,6 +8,8 @@
 
 **[План разработки и показы по этапам](docs/product/delivery-plan.md)**. Ближайшая задача даёт человеку после входа увидеть, когда начнутся выплаты и как идёт его пенсионный план. Для каждого этапа есть [пользовательский и технический показ](docs/product/plan/demos.md), [схемы и Swagger](docs/product/plan/engineering.md). [Связь с исходным графиком](docs/product/backlog.md)
 
+Для показа соберите HTML-план командой `make demo` и откройте `artifacts/delivery-plan/index.html`. Схемы встроены в страницу. [Как обновить материалы для демо](docs/development.md#html-план-для-демо)
+
 [Этап 0](docs/product/stage-0/README.md) содержит интерактивный [пример на 25 лет накопления и 20 лет выплат](docs/product/stage-0/prototype/index.html), проверяемые расчётные данные, проект контракта и статус приёмки. [Референсы интерфейса](docs/product/stage-0/design-references.md)
 
 ## Быстрый запуск
