@@ -50,6 +50,12 @@ def test_ac_fr_2_3_convert_current_rubles_to_start_date_once():
     assert future.target == D("30000")
 
 
+def test_unrepresentable_inflation_adjusted_target_reports_a_validation_error():
+    inputs = replace(INPUTS, as_of=date(1927, 1, 1), money_basis="today", annual_inflation=D("10"))
+    with pytest.raises(ValueError, match="Payout target exceeds"):
+        calculate_scenario(inputs, SNAPSHOT, limits=LIMITS)
+
+
 def test_ac_fr_2_6_immediate_start():
     inputs = replace(INPUTS, as_of=START, initial_capital=D("90000"))
     result = calculate_scenario(inputs, SNAPSHOT, limits=LIMITS)

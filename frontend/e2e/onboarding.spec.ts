@@ -3,12 +3,23 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 const previewPath = '/api/v1/onboarding/preview';
+const budgetPath = '/api/v1/onboarding/budget';
+const goalsPath = '/api/v1/goals';
+const sessionPath = '/api/auth/session';
+const confirmationPattern = /\/api\/v1\/goals\/[^/]+\/confirm$/;
 
-function monthNextYear() {
+function monthAfterYears(years: number) {
   const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear() + 1, now.getUTCMonth(), 1))
+  return new Date(Date.UTC(now.getUTCFullYear() + years, now.getUTCMonth(), 1))
     .toISOString()
     .slice(0, 7);
+}
+
+async function fillPayoutStart(page: Page, date: string) {
+  await page.getByLabel('Год начала выплат', { exact: true }).fill(date.slice(0, 4));
+  await page
+    .getByRole('combobox', { name: 'Месяц начала выплат', exact: true })
+    .selectOption(date.slice(5, 7));
 }
 
 async function expectNoOverflow(page: Page, width: number) {
@@ -20,31 +31,86 @@ async function expectNoOverflow(page: Page, width: number) {
   expect(layout.document).toBeLessThanOrEqual(layout.viewport);
 }
 
-async function calculatePlan(page: Page) {
+async function calculatePlan(page: Page, buttonName = 'Рассчитать план') {
   const [preview] = await Promise.all([
     page.waitForResponse(
       (response) => response.url().endsWith(previewPath) && response.request().method() === 'POST',
     ),
-    page.getByRole('button', { name: 'Подтвердить и рассчитать', exact: true }).click(),
+    page.getByRole('button', { name: buttonName, exact: true }).click(),
   ]);
   return preview;
 }
 
+async function checkBudget(page: Page) {
+  const [response] = await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith(budgetPath)),
+    page.getByRole('button', { name: 'Рассчитать остаток', exact: true }).click(),
+  ]);
+  return response;
+}
+
+function unexpectedErrors(page: Page, allowed: (url: string, message: string) => boolean) {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !allowed(message.location().url, message.text())) {
+      errors.push(message.text());
+    }
+  });
+  return errors;
+}
+
 async function saveConfirmedGoal(page: Page, username: string, password: string) {
+  const createKeys: (string | null)[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith(goalsPath) && request.method() === 'POST') {
+      createKeys.push(request.headers()['idempotency-key'] ?? null);
+    }
+  });
+  await page.route(
+    `**${goalsPath}`,
+    async (route) => {
+      const created = await route.fetch();
+      expect(created.status()).toBe(201);
+      await route.fulfill({ status: 503, json: { message: 'Unavailable' } });
+    },
+    { times: 1 },
+  );
+  await page.route(
+    confirmationPattern,
+    (route) => route.fulfill({ status: 401, json: { message: 'Expired' } }),
+    { times: 1 },
+  );
   await page.getByRole('button', { name: 'Сохранить цель', exact: true }).click();
-  await page.getByLabel('Имя пользователя', { exact: true }).fill(username);
-  await page.getByLabel('Пароль', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  await expect(
+    page.getByText('Не удалось проверить вход. Войдите, чтобы сохранить цель.'),
+  ).toBeVisible();
+
+  async function signIn() {
+    await page.getByLabel('Имя пользователя', { exact: true }).fill(username);
+    await page.getByLabel('Пароль', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  }
+
+  await signIn();
   const marker = `E2E-${randomUUID()}`;
   await page.getByLabel('Пожелания к будущему плану (необязательно)', { exact: true }).fill(marker);
-  await page.getByRole('button', { name: 'Сохранить в мои цели', exact: true }).click();
+  const save = page.getByRole('button', { name: 'Сохранить в мои цели', exact: true });
+  await save.click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('Сессия завершилась.');
+  await signIn();
+  await page.getByRole('button', { name: 'Подтвердить черновик', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Цель сохранена' })).toBeVisible();
+  expect(createKeys).toEqual([expect.any(String), createKeys[0]]);
   await page.getByRole('button', { name: 'Открыть мои цели', exact: true }).click();
   await expect(page).toHaveURL(/\/goals\/?$/);
   const goal = page.getByRole('listitem').filter({ hasText: marker });
+  await expect(goal).toHaveCount(1);
   const confirmed = goal.getByText('Подтверждено', { exact: true });
   await expect(confirmed).toBeVisible();
-  await expect(goal.getByText('4000.00 ₽ / мес.', { exact: true })).toBeVisible();
+  await expect(goal.getByText('4 000 ₽ в месяц', { exact: true })).toBeVisible();
   await page.reload();
   await expect(confirmed).toBeVisible();
 }
@@ -58,75 +124,89 @@ for (const { name, viewport, isMobile } of viewports) {
   test.describe(name, () => {
     test.use({ viewport, isMobile, hasTouch: isMobile });
 
-    test('a guest can review and calculate a pension plan', async ({ page }) => {
-      const errors: string[] = [];
-      page.on('pageerror', (error) => errors.push(error.message));
-      page.on('console', (message) => {
-        const simulatedFailure =
-          isMobile &&
-          message.location().url.endsWith(previewPath) &&
-          message.text().includes('503');
-        if (message.type() === 'error' && !simulatedFailure) errors.push(message.text());
-      });
-
-      const next = page.getByRole('button', { name: 'Дальше', exact: true });
-      const back = page.getByRole('button', { name: 'Назад', exact: true });
-      const signInField = page.getByLabel('Имя пользователя', { exact: true });
-      const payoutMonth = monthNextYear();
-
+    test('a guest makes a 25-year contribution plan without a salary questionnaire', async ({
+      page,
+    }) => {
+      const errors = unexpectedErrors(
+        page,
+        (url, message) => isMobile && url.endsWith(previewPath) && message.includes('503'),
+      );
       await page.goto('/');
-      const landingHeading = page.getByRole('heading', { level: 1 });
-      await expect(landingHeading).toContainText('Тебе 50.');
-      await expect(landingHeading).toContainText('Утро теперь твоё.');
-      await expect(signInField).toHaveCount(0);
+      const landingTitle = 'Личная пенсия в сегодняшних рублях';
+      await expect(page.getByRole('heading', { name: landingTitle, level: 1 })).toBeVisible();
+      await expect(
+        page
+          .getByRole('region', { name: landingTitle })
+          .getByText(/доход от вложений после налогов и комиссий должен покрывать инфляцию/i),
+      ).toBeVisible();
+      const example = page.getByRole('figure', { name: 'Пример расчёта', exact: true });
+      await expect(example.getByText(/^105\s000\s₽(?: в месяц)?$/)).toBeVisible();
+      await expect(example.getByText(/^80\s000\s₽(?: в месяц)?$/)).toBeVisible();
+      await expect(example.getByText(/^92\s000\s₽(?: в месяц)?$/)).toBeVisible();
+      const explanation = page.getByRole('region', { name: 'Как это работает', exact: true });
+      await expect(
+        explanation.getByRole('heading', { name: 'Как проверить расчёт', exact: true }),
+      ).toBeVisible();
+      await expect(
+        explanation.getByRole('heading', { name: 'Что происходит с данными', exact: true }),
+      ).toBeVisible();
+      const investing = page.getByRole('region', { name: 'Куда можно вложить накопления' });
+      const brokerLink = investing.getByRole('link', {
+        name: 'Открыть ИИС-3 в Т‑Инвестициях (новая вкладка)',
+        exact: true,
+      });
+      await expect(brokerLink).toBeVisible();
+      await expect(brokerLink).toHaveAttribute('href', /^https:\/\/www\.tbank\.ru\/invest\/iis\/$/);
+      await expect(brokerLink).toHaveAttribute('target', '_blank');
+      await expect(investing.getByText(/государству.*надёжных облигаций в рублях/)).toBeVisible();
+      await expect(investing.getByText(/сохранить льготу.*5 лет.*2026.*6 лет/)).toBeVisible();
       await expectNoOverflow(page, viewport.width);
+
       await page.getByRole('button', { name: 'Составить свой план', exact: true }).click();
       await expect(page).toHaveURL(/\/plan\/?$/);
-      await expect(
-        page.getByRole('heading', { name: 'Из чего складывается доход', level: 1 }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('link', { name: /СФР|Соцфонд|Социальн\p{L}* фонд/iu }),
-      ).toBeVisible();
+      const goalHeading = page.getByRole('heading', {
+        name: 'Какую пенсию хотите получать?',
+        level: 1,
+      });
+      await expect(goalHeading).toBeFocused();
+      const next = page.getByRole('button', { name: 'Продолжить', exact: true });
+      const target = page.getByLabel('Желаемая пенсия в месяц, ₽', { exact: true });
+      await next.click();
+      await expect(target).toBeFocused();
+      await expect(target).toHaveAttribute('aria-invalid', 'true');
+      await page.getByText('Как выбрать сумму личной пенсии?', { exact: true }).click();
+      await expect(page.getByRole('link', { name: /СФР/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Заполнить пример', exact: true })).toHaveCount(
+        0,
+      );
+      await target.fill('120000');
+      await fillPayoutStart(page, monthAfterYears(25));
+      await page.getByLabel('Срок выплат, лет', { exact: true }).fill('20');
       await expectNoOverflow(page, viewport.width);
-      await page.getByRole('button', { name: 'Начать расчёт', exact: true }).click();
+      await next.click();
 
-      await page.getByLabel('Желаемая доплата в месяц, ₽', { exact: true }).fill('10000');
-      await next.click();
-      await page.getByLabel('Доход на руки в месяц, ₽', { exact: true }).fill('100000');
-      await next.click();
+      const savingsHeading = page.getByRole('heading', {
+        name: 'Ваши накопления и взнос',
+        level: 1,
+      });
+      await expect(savingsHeading).toBeFocused();
+      const savings = page.getByLabel('Уже накоплено на пенсию, ₽', { exact: true });
+      const contribution = page.getByLabel('Посильный взнос в месяц, ₽', { exact: true });
+      await savings.fill('1200000');
+      await contribution.fill('80000');
+      const optionalBudget = page.getByText('Проверить бюджет (необязательно)', { exact: true });
+      const income = page.getByLabel('Доход на руки в месяц, ₽', { exact: true });
+      await expect(income).not.toBeVisible();
+      await optionalBudget.click();
+      await income.fill('100000');
       await page.getByLabel('Расходы в месяц, ₽', { exact: true }).fill('40000');
+      await optionalBudget.click();
+      await page.getByRole('button', { name: 'Назад', exact: true }).click();
+      await expect(goalHeading).toBeFocused();
+      await expect(target).toHaveValue('120000');
       await next.click();
-
-      const contribution = page.getByLabel('Взнос в месяц, ₽', { exact: true });
-      await contribution.fill('60001');
-      await expect(page.getByText(/Укажи взнос до 60\s000\s₽/)).toBeVisible();
-      await next.click();
-      await expect(contribution).toBeVisible();
-      await expectNoOverflow(page, viewport.width);
-      await contribution.fill('8000');
-      await next.click();
-
-      const savings = page.getByLabel('Сумма накоплений, ₽', { exact: true });
-      await page.getByRole('radio', { name: 'Да, есть', exact: true }).check();
-      await savings.fill('2000');
-      await page.getByRole('radio', { name: 'Пока нет', exact: true }).check();
-      await expect(savings).toHaveCount(0);
-      await next.click();
-      await page.getByLabel('Месяц начала выплат', { exact: true }).fill(payoutMonth);
-      await next.click();
-      const duration = page.getByLabel('Срок выплат, месяцев', { exact: true });
-      await page.getByRole('button', { name: '20 лет', exact: true }).click();
-      await expect(duration).toHaveValue('240');
-      await duration.fill('12');
-      await next.click();
-
-      const review = page.getByRole('heading', { name: 'Проверь свой план', level: 1 });
-      await expect(review).toBeVisible();
-      await back.click();
-      await expect(duration).toHaveValue('12');
-      await next.click();
-      await expect(review).toBeVisible();
+      await expect(income).not.toBeVisible();
+      await expect(contribution).toHaveValue('80000');
       await expectNoOverflow(page, viewport.width);
 
       if (isMobile) {
@@ -136,75 +216,165 @@ for (const { name, viewport, isMobile } of viewports) {
           { times: 1 },
         );
         expect((await calculatePlan(page)).status()).toBe(503);
-        await expect(page.getByRole('alert')).toContainText('Не удалось рассчитать план');
-        await expect(review).toBeVisible();
+        const alert = page.getByRole('alert');
+        await expect(alert).toContainText('Ответы остались в этой вкладке');
+        await expect(alert).not.toContainText('месяц');
+        await expect(alert).toBeFocused();
+        await expect(contribution).toHaveValue('80000');
+        await expect(savingsHeading).toBeVisible();
         await expectNoOverflow(page, viewport.width);
       }
 
-      const preview = await calculatePlan(page);
-      expect(preview.ok()).toBe(true);
-      const result: unknown = await preview.json();
-      expect(result).toMatchObject({
-        projected_capital: '96000.00',
-        projected_monthly_income: '8000.00',
-        required_capital: '120000.00',
-        required_monthly_contribution: '10000.00',
-        capital_shortfall: '24000.00',
+      const response = await calculatePlan(page);
+      expect(response.ok()).toBe(true);
+      const request: unknown = response.request().postDataJSON();
+      expect(request).toMatchObject({
+        contribution_mode: 'direct',
+        monthly_income: '120000.00',
+        initial_capital: '1200000.00',
+        monthly_contribution: '80000.00',
+        payout_months: 240,
+        payout_start: `${monthAfterYears(25)}-01`,
+        confirmed: true,
       });
-      const resultHeading = page.getByRole('heading', {
-        name: 'Твой план личных выплат',
-        level: 1,
+      expect(request).not.toHaveProperty('take_home_income');
+      expect(request).not.toHaveProperty('monthly_expenses');
+      expect(await response.json()).toMatchObject({
+        monthly_budget: null,
+        projected_capital: '25200000.00',
+        projected_monthly_income: '105000.00',
+        required_capital: '28800000.00',
+        required_monthly_contribution: '92000.00',
+        capital_shortfall: '3600000.00',
+        capital_progress_percent: 87,
+        monthly_income_shortfall: '15000.00',
+        money_path: {
+          total_contributions: '24000000.00',
+          total_payouts: '25200000.00',
+          remaining_capital: '0.00',
+        },
       });
-      const projectedCapital = page.getByText(/^96\s000(?:[,.]00)?\s₽$/).first();
-      await expect(resultHeading).toBeVisible();
-      await expect(projectedCapital).toBeVisible();
-      await expect(page.getByText(/^8\s000(?:[,.]00)?\s₽$/).first()).toBeVisible();
-      await expect(page.getByText(/^10\s000(?:[,.]00)?\s₽$/).first()).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Сохранить цель', exact: true })).toBeVisible();
+      const resultHeading = page.getByRole('heading', { name: 'Ваш план', level: 1 });
+      await expect(resultHeading).toBeFocused();
+      await expect(page.getByText(/^105\s000\s₽$/).first()).toBeVisible();
+      await expect(page.getByText(/В сегодняшних рублях.*ровно покрывает рост цен/)).toBeVisible();
+      await expect(page.getByText(/^120\s000\s₽$/).first()).toBeVisible();
+      await expect(page.getByText(/^не хватает в месяц$/i)).toBeVisible();
+      await expect(page.locator('.result-timeline').getByText(/^20 лет$/)).toBeVisible();
+      await expect(page.locator('.result-timeline').getByText(/^25 лет$/)).toBeVisible();
+      const investmentPlan = page.getByRole('region', {
+        name: 'Как устроены накопления и выплаты',
+        exact: true,
+      });
+      await expect(
+        investmentPlan.getByRole('heading', { name: 'ОФЗ на ИИС-3', exact: true }),
+      ).toBeVisible();
+      await expect(
+        investmentPlan.getByText(/Проценты по облигациям поступают на счёт/),
+      ).toBeVisible();
+      await expect(
+        investmentPlan.getByRole('heading', { name: 'Инфляция + 0%', exact: true }),
+      ).toBeVisible();
+      await expect(investmentPlan.getByText(/пересчитывают по официальной инфляции/)).toBeVisible();
+      await expect(
+        investmentPlan.getByText(/показываем взносы, накопления и пенсию в сегодняшних рублях/),
+      ).toBeVisible();
+      await expect(
+        investmentPlan.getByText(/фактические взносы и выплаты растут вместе с ценами/),
+      ).toBeVisible();
+      await expect(
+        investmentPlan.getByRole('heading', { name: 'Выплаты из накоплений', exact: true }),
+      ).toBeVisible();
+      await expect(
+        investmentPlan.getByText(/Для вывода денег с ИИС-3 обычно нужно закрыть счёт/),
+      ).toBeVisible();
+      await expect(
+        page.getByText(
+          'Государственную пенсию и возможный возврат налогов можно оценить отдельно.',
+          {
+            exact: true,
+          },
+        ),
+      ).toHaveCount(0);
+      const moneyPath = page.getByRole('region', { name: 'Что будет с накоплениями' });
+      const axis = moneyPath.locator('.money-path-y-axis');
+      await expect(axis.getByText(/^25\s200\s000\s₽$/)).toBeVisible();
+      await expect(axis.getByText(/^0\s₽$/)).toBeVisible();
+      await expect(moneyPath.getByText(/^Пенсия из накоплений/)).toBeVisible();
+      await expect(moneyPath.getByText(/^105\s000\s₽ в месяц$/)).toBeVisible();
+      const dateSelect = moneyPath.getByLabel('Контрольная дата', { exact: true });
+      const dateAmounts = moneyPath.locator('.money-path-inspection');
+      await dateSelect.selectOption('540');
+      await expect(dateAmounts.getByText(/^25\s200\s000\s₽$/)).toBeVisible();
+      await expect(dateAmounts.getByText(/^0\s₽$/)).toBeVisible();
+      await dateSelect.selectOption('301');
+      await expect(dateAmounts.getByText(/^25\s095\s000\s₽$/)).toBeVisible();
+      await expectNoOverflow(page, viewport.width);
+      const useNeeded = page.getByRole('button', { name: /Проверить со взносом 92\s000\s₽/ });
+      await expect(useNeeded).toHaveClass('action');
+      await expect(page.getByRole('button', { name: 'Сохранить цель', exact: true })).toHaveClass(
+        'secondary',
+      );
+      await expect(page.getByLabel('Имя пользователя', { exact: true })).toHaveCount(0);
       await page.getByText('Как это рассчитано', { exact: true }).click();
-      await expect(page.getByText(/8\s000\s₽ × 12 мес\. = 96\s000\s₽/)).toBeVisible();
-      await expect(signInField).toHaveCount(0);
+      await expect(page.getByText(/80\s000\s₽ × 300 мес\. = 25\s200\s000\s₽/)).toBeVisible();
       await expectNoOverflow(page, viewport.width);
 
-      await page
-        .getByRole('main')
-        .getByRole('button', { name: 'Налоги и ИИС-3', exact: true })
-        .click();
+      await investmentPlan.getByRole('button', { name: 'Налоги и ИИС-3', exact: true }).click();
       await expect(page).toHaveURL(/\/guide\/?$/);
       await expect(page.getByRole('heading', { name: 'Налоги и ИИС-3', level: 1 })).toBeVisible();
-      await expect(page.getByText(/досрочн\p{L}*\s+закрыт\p{L}*|5 лет/iu).first()).toBeVisible();
-      await expectNoOverflow(page, viewport.width);
       await page.getByRole('button', { name: 'Вернуться к плану', exact: true }).click();
-      await expect(page).toHaveURL(/\/plan\/?$/);
       await expect(resultHeading).toBeVisible();
-      await expect(projectedCapital).toBeVisible();
 
-      await page.getByRole('button', { name: 'Изменить параметры', exact: true }).click();
-      await expect(review).toBeVisible();
-
-      if (!isMobile) {
-        await page.getByRole('button', { name: 'Изменить: Доход после налогов' }).click();
-        const income = page.getByLabel('Доход на руки в месяц, ₽', { exact: true });
-        await expect(income).toHaveValue('100000.00');
-        await income.fill('44000');
-        await next.click();
-        await expect(contribution).toBeVisible();
-        await expect(page.getByText(/Укажи взнос до 4\s000\s₽/)).toBeVisible();
-        await contribution.fill('4000');
-        await next.click();
-        await expect(review).toBeVisible();
-        const revised = await calculatePlan(page);
-        expect(revised.ok()).toBe(true);
-        expect(await revised.json()).toMatchObject({
-          monthly_budget: '4000.00',
-          projected_capital: '48000.00',
-          projected_monthly_income: '4000.00',
-        });
-
-        const username = process.env['E2E_USERNAME'];
-        const password = process.env['E2E_PASSWORD'];
-        if (username && password) await saveConfirmedGoal(page, username, password);
-      }
+      await page.getByRole('button', { name: 'Изменить цель и срок', exact: true }).click();
+      await target.fill('130000');
+      await page.getByRole('button', { name: 'К расчёту', exact: true }).click();
+      await expect(resultHeading).toBeVisible();
+      await useNeeded.click();
+      await expect(contribution).toBeFocused();
+      await expect(contribution).toHaveValue('92000.00');
+      await expect(savings).toHaveValue('1200000.00');
+      await page.getByRole('button', { name: 'К расчёту', exact: true }).click();
+      await expect(resultHeading).toBeVisible();
+      await page.getByRole('button', { name: 'Изменить взнос', exact: true }).click();
+      await expect(contribution).toBeFocused();
+      await expect(contribution).toHaveValue('80000.00');
+      await expect(savings).toHaveValue('1200000.00');
+      await contribution.fill('85000.01');
+      const revised = await calculatePlan(page, 'Пересчитать план');
+      expect(revised.ok()).toBe(true);
+      expect(revised.request().postDataJSON()).toMatchObject({
+        monthly_income: '120000.00',
+        payout_months: 240,
+        monthly_contribution: '85000.01',
+      });
+      expect(await revised.json()).toMatchObject({
+        projected_capital: '26700003.00',
+        projected_monthly_income: '111250.01',
+        money_path: { total_payouts: '26700002.40', remaining_capital: '0.60' },
+      });
+      await expect(resultHeading).toBeVisible();
+      await expect(axis.getByText(/^26\s700\s003\s₽$/)).toBeVisible();
+      await dateSelect.selectOption('540');
+      await expect(dateAmounts.getByText(/^0,60\s₽$/)).toBeVisible();
+      await expectNoOverflow(page, viewport.width);
+      await useNeeded.click();
+      const atGoal = await calculatePlan(page, 'Пересчитать план');
+      expect(atGoal.ok()).toBe(true);
+      expect(atGoal.request().postDataJSON()).toMatchObject({
+        monthly_income: '120000.00',
+        payout_months: 240,
+        monthly_contribution: '92000.00',
+      });
+      expect(await atGoal.json()).toMatchObject({ projected_monthly_income: '120000.00' });
+      await expect(resultHeading).toBeVisible();
+      await expect(useNeeded).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Сохранить цель', exact: true })).toHaveClass(
+        'action',
+      );
+      await expect(page.getByRole('button', { name: 'Изменить взнос', exact: true })).toHaveClass(
+        'secondary',
+      );
       expect(errors).toEqual([]);
     });
 
@@ -219,8 +389,110 @@ for (const { name, viewport, isMobile } of viewports) {
       await page.getByRole('button', { name: 'Составить свой план', exact: true }).click();
       await expect(page).toHaveURL(/\/plan\/?$/);
       await expect(
-        page.getByRole('heading', { name: 'Из чего складывается доход', level: 1 }),
+        page.getByRole('heading', { name: 'Какую пенсию хотите получать?', level: 1 }),
       ).toBeVisible();
     });
+
+    if (isMobile) {
+      test('a payout starting this month shows the amount to add now', async ({ page }) => {
+        await page.goto('/plan');
+        await page.getByLabel('Желаемая пенсия в месяц, ₽', { exact: true }).fill('10000');
+        await fillPayoutStart(page, new Date().toISOString().slice(0, 7));
+        await page.getByRole('button', { name: 'Указать в месяцах', exact: true }).click();
+        await page.getByLabel('Срок выплат, месяцев', { exact: true }).fill('12');
+        await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+        await page.getByLabel('Уже накоплено на пенсию, ₽', { exact: true }).fill('90000');
+        await page.getByLabel('Посильный взнос в месяц, ₽', { exact: true }).fill('0');
+        const preview = await calculatePlan(page);
+        expect(preview.ok()).toBe(true);
+        await expect(page.getByText(/Нужно добавить сейчас 30\s000\s₽/)).toBeVisible();
+        await expect(page.getByText('Взнос в месяц для цели', { exact: true })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: /Проверить со взносом/ })).toHaveCount(0);
+        await expect(page.getByText(/В расчёт входят только стартовые накопления/)).toBeVisible();
+        const path = page.getByRole('region', { name: 'Что будет с накоплениями' });
+        await path.getByLabel('Контрольная дата', { exact: true }).selectOption('1');
+        await expect(path.getByText(/^82\s500\s₽$/)).toBeVisible();
+        await expectNoOverflow(page, viewport.width);
+        const changeSavings = page.getByRole('button', {
+          name: 'Изменить накопления',
+          exact: true,
+        });
+        await expect(changeSavings).toHaveClass('action');
+        await changeSavings.click();
+        await expect(page.getByLabel('Уже накоплено на пенсию, ₽', { exact: true })).toBeFocused();
+      });
+    } else {
+      test('optional budget recalculates the safe contribution and saving recovers after service and session failures', async ({
+        page,
+      }) => {
+        const errors = unexpectedErrors(
+          page,
+          (url, message) =>
+            ((url.endsWith(goalsPath) || url.endsWith(sessionPath) || url.endsWith(budgetPath)) &&
+              message.includes('503')) ||
+            (confirmationPattern.test(url) && message.includes('401')),
+        );
+        await page.route(
+          `**${sessionPath}`,
+          (route) => route.fulfill({ status: 503, json: { message: 'Unavailable' } }),
+          { times: 1 },
+        );
+        await page.goto('/plan');
+        await page.getByLabel('Желаемая пенсия в месяц, ₽', { exact: true }).fill('10000');
+        await fillPayoutStart(page, monthAfterYears(1));
+        await page.getByLabel('Срок выплат, лет', { exact: true }).fill('1');
+        await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+        const savings = page.getByLabel('Уже накоплено на пенсию, ₽', { exact: true });
+        const contribution = page.getByLabel('Посильный взнос в месяц, ₽', { exact: true });
+        await savings.fill('0');
+        await contribution.fill('60001');
+        await page.getByText('Проверить бюджет (необязательно)', { exact: true }).click();
+        const income = page.getByLabel('Доход на руки в месяц, ₽', { exact: true });
+        await income.fill('100000');
+        await page.getByLabel('Расходы в месяц, ₽', { exact: true }).fill('40000');
+        await page.route(
+          `**${budgetPath}`,
+          (route) => route.fulfill({ status: 503, json: { message: 'Unavailable' } }),
+          { times: 1 },
+        );
+        expect((await checkBudget(page)).status()).toBe(503);
+        await expect(page.getByRole('alert')).toContainText('Не удалось проверить бюджет.');
+        await expect(income).toHaveValue('100000');
+        expect((await checkBudget(page)).ok()).toBe(true);
+        await expect(page.getByText(/Остаётся после расходов 60\s000\s₽/)).toBeVisible();
+        await page.getByRole('button', { name: 'Рассчитать план', exact: true }).click();
+        await expect(page.getByRole('alert')).toContainText(/Укажите взнос не больше 60\s000\s₽/);
+        await expect(contribution).toBeFocused();
+        await contribution.fill('8000');
+        const initial = await calculatePlan(page);
+        expect(initial.ok()).toBe(true);
+        expect(await initial.json()).toMatchObject({
+          projected_capital: '96000.00',
+          projected_monthly_income: '8000.00',
+          monthly_budget: '60000.00',
+        });
+
+        await page.getByRole('button', { name: 'Изменить взнос', exact: true }).click();
+        await expect(income).toHaveValue('100000.00');
+        await income.fill('44000');
+        await page.getByRole('button', { name: 'Пересчитать план', exact: true }).click();
+        await expect(page.getByRole('alert')).toContainText(/Укажите взнос не больше 4\s000\s₽/);
+        await expect(contribution).toBeFocused();
+        await contribution.fill('4000');
+        const revised = await calculatePlan(page, 'Пересчитать план');
+        expect(revised.ok()).toBe(true);
+        expect(await revised.json()).toMatchObject({
+          monthly_budget: '4000.00',
+          projected_capital: '48000.00',
+          projected_monthly_income: '4000.00',
+        });
+        await expect(page.getByRole('button', { name: /Проверить со взносом/ })).toHaveCount(0);
+
+        const username = process.env['E2E_USERNAME'];
+        const password = process.env['E2E_PASSWORD'];
+        if (username && password) await saveConfirmedGoal(page, username, password);
+        expect(errors).toEqual([]);
+      });
+    }
   });
 }

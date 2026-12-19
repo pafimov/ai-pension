@@ -14,6 +14,21 @@ public_hosts = {
     "github.com", "opencollective.com", "pypi.org", "react.dev", "registry.npmjs.org",
     "sfr.gov.ru", "tidelift.com", "www.nalog.gov.ru",
 }
+reference_hosts_by_file = {
+    "docs/product/stage-0/design-references.md": {
+        "cdn.projectionlab.com", "designsystem.digital.gov", "developers.openai.com",
+        "eng.wealthfront.com", "projectionlab.com", "www.betterment.com",
+        "www.moneyhelper.org.uk", "www.schwab.com", "www.wealthfront.com",
+    },
+    "docs/product/customer-experience.md": {
+        "design-system.service.gov.uk", "developers.openai.com", "digital.gov",
+        "gss.civilservice.gov.uk", "playwright.dev", "www.gov.uk", "www.w3.org",
+    },
+    "docs/product/delivery-architecture.md": {
+        "c4model.com", "cbr.ru", "developer.tbank.ru", "docshub.moex.com", "www.cbr.ru",
+    },
+    "frontend/src/features/onboarding/Landing.tsx": {"www.tbank.ru"},
+}
 local_test_hosts = {"localhost", "127.0.0.1", "api", "attacker.invalid"}
 image_registries = {"docker.io", "ghcr.io"}
 findings = []
@@ -27,8 +42,10 @@ for directory, folders, names in os.walk(root):
             continue
         text = path.read_text(errors="replace")
         hosts = set(re.findall(r"https?://([A-Za-z0-9.-]+)", text))
-        if hosts - public_hosts - local_test_hosts:
-            findings.append(str(path.relative_to(root)))
+        relative_path = path.relative_to(root).as_posix()
+        reference_hosts = reference_hosts_by_file.get(relative_path, set())
+        if hosts - public_hosts - local_test_hosts - reference_hosts:
+            findings.append(relative_path)
         for image in re.findall(r"(?:FROM|--from=|image:)\s*([^\s]+)", text):
             registry = image.split("/")[0]
             if "/" in image and "." in registry and registry not in image_registries:

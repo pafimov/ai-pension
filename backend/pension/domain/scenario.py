@@ -153,10 +153,13 @@ def calculate_scenario(
     basket = evaluate_basket(snapshot, payout_months=inputs.payout_months)
     with localcontext(Context(prec=50)):
         _validate_limits(basket, limits)
-        target = inputs.monthly_income
-        if inputs.money_basis == "today":
-            target *= (ONE + inputs.annual_inflation) ** (Decimal(months) / 12)
-        target = target.quantize(CENT, rounding=ROUND_HALF_UP)
+        try:
+            target = inputs.monthly_income
+            if inputs.money_basis == "today":
+                target *= (ONE + inputs.annual_inflation) ** (Decimal(months) / 12)
+            target = target.quantize(CENT, rounding=ROUND_HALF_UP)
+        except DecimalException as error:
+            raise ValueError("Payout target exceeds the supported Decimal range") from error
         reserve = required_reserve(target, tuple(flow.net_coupon for flow in basket.months))
         required = basket.cost + reserve
         calendar = build_calendar(target=target, opening_reserve=reserve, months=basket.months)

@@ -1,0 +1,112 @@
+.landing-basis {
+  max-width: 46ch;
+  margin-top: 1.15rem;
+  padding: 0.8rem 1rem;
+  border-inline-start: 2px solid var(--accent);
+  background: var(--subtle);
+}
+
+.landing-basis h2 {
+  font-size: 0.96rem;
+  line-height: 1.35;
+  font-weight: 680;
+}
+
+.landing-basis p {
+  margin-top: 0.3rem;
+  color: var(--muted);
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+.landing-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 0.65rem;
+  color: var(--accent-dark);
+  text-underline-offset: 0.2em;
+  font-size: 0.9rem;
+  font-weight: 620;
+}
+
+.landing-explainer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1.7rem, 4vw, 4rem);
+  margin-top: 1.35rem;
+}
+
+.landing-explainer h3 {
+  font-size: clamp(1.12rem, 2vw, 1.35rem);
+  line-height: 1.35;
+}
+
+.landing-explainer p,
+.landing-investing-intro > p {
+  max-width: 60ch;
+  margin-top: 0.65rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.landing-formulas {
+  margin-top: 0.7rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.landing-formulas > div {
+  padding-block: 0.75rem;
+  border-block-end: 1px solid var(--border);
+}
+
+.landing-formulas dt {
+  color: var(--ink);
+  font-weight: 630;
+}
+
+.landing-formulas dd {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+
+.landing-formulas strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 670;
+}
+
+.landing-method {
+  display: grid;
+  align-content: start;
+  gap: 1.4rem;
+}
+
+.landing-investing {
+  padding-bottom: 0.5rem;
+}
+
+.landing-broker-link {
+  margin-top: 1rem;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+}
+
+.landing-broker-link:hover {
+  background: var(--accent-dark);
+}
+
+@media (max-width: 640px) {
+  .landing-explainer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.45rem;
+  }
+}

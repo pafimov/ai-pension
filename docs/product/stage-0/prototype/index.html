@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Личная пенсия</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="prototype.css">
+  <script src="data.js" defer></script>
+  <script src="prototype.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#content">Перейти к содержимому</a>
+  <header class="masthead">
+    <div class="shell header-layout">
+      <button type="button" class="brand" data-go="home">Личная пенсия</button>
+      <nav aria-label="Основная навигация">
+        <span class="mode-note">Пример плана</span>
+        <button type="button" class="quiet" id="open-account" data-go="account" hidden>Мой план</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="content" class="shell" tabindex="-1">
+    <section id="home" class="screen" aria-labelledby="home-title">
+      <div class="hero">
+        <div class="hero-copy">
+          <h1 id="home-title" tabindex="-1">Сколько откладывать к пенсии?</h1>
+          <p class="lead">Оцените будущую доплату из личных накоплений. Посмотрите, какая сумма нужна и как на неё повлияет ежемесячный взнос.</p>
+          <div class="actions">
+            <button type="button" class="primary" data-go="goal">Открыть пример плана</button>
+          </div>
+          <p class="support">Без регистрации. Сценарий рассчитан на 25 лет накопления и 20 лет выплат.</p>
+        </div>
+        <article class="worksheet" aria-labelledby="example-title">
+          <h2 id="example-title">Доплата из накоплений</h2>
+          <div class="number-line"><strong class="big">30 000 ₽</strong><span>в месяц</span></div>
+          <div class="phases" aria-label="25 лет накопления с 2027, затем 20 лет выплат с 2052">
+            <div class="phase accumulation"><strong>25 лет</strong><span>Накопление</span></div>
+            <div class="phase withdrawals"><strong>20 лет</strong><span>Выплаты</span></div>
+          </div>
+          <div class="phase-dates"><span>2027</span><strong>2052</strong><span>2072</span></div>
+          <div class="divided">
+            <div><span class="small-label">К началу выплат</span><strong>7 200 000 ₽</strong></div>
+            <div><span class="small-label">При взносе 15 000 ₽</span><strong>5 000 000 ₽</strong></div>
+          </div>
+          <progress class="goal-progress" value="69" max="100" aria-label="69 процентов требуемого капитала"></progress>
+          <p class="support">Стартовые накопления 500 000 ₽. Доход от вложений и рост цен в расчёте не учитываются.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="goal" class="screen" aria-labelledby="goal-title" hidden>
+      <div class="step-nav"><span aria-current="step">1. Цель</span><span>2. Накопления</span></div>
+      <div class="work-layout">
+        <div>
+          <h1 id="goal-title" tabindex="-1">Ваша цель</h1>
+          <p class="lead">В этом примере человек хочет получать личную доплату к пенсии с 2052 года.</p>
+          <dl class="facts">
+            <div><dt>Доплата в месяц</dt><dd class="value">30 000 ₽</dd></div>
+            <div><dt>Начало выплат</dt><dd>Январь 2052</dd></div>
+            <div><dt>Период выплат</dt><dd>20 лет</dd></div>
+          </dl>
+          <div class="notice">Доплата из накоплений прибавляется к страховой пенсии и другим доходам. Все суммы примера сравниваются в рублях без учёта роста цен.</div>
+          <div class="actions">
+            <button type="button" class="primary" data-go="contribution">Продолжить</button>
+            <button type="button" class="quiet" data-back>Назад</button>
+          </div>
+        </div>
+        <aside class="side-panel">
+          <h2>Период вашего плана</h2>
+          <div class="phases" aria-label="25 лет накопления и 20 лет выплат">
+            <div class="phase accumulation"><strong>25 лет</strong><span>Копим</span></div>
+            <div class="phase withdrawals"><strong>20 лет</strong><span>Получаем</span></div>
+          </div>
+          <div class="phase-dates"><span>2027</span><strong>2052</strong><span>2072*</span></div>
+          <p class="support">* Последняя выплата в декабре 2071 года.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section id="contribution" class="screen" aria-labelledby="contribution-title" hidden>
+      <div class="step-nav"><span>1. Цель</span><span aria-current="step">2. Накопления</span></div>
+      <div class="work-layout">
+        <div>
+          <h1 id="contribution-title" tabindex="-1">Сколько сможете откладывать?</h1>
+          <p class="lead">Уже накоплено 500 000 ₽. Проверьте другой ежемесячный взнос в этом готовом примере.</p>
+          <form id="contribution-form">
+            <fieldset id="amounts"><legend>Взнос в месяц</legend></fieldset>
+            <div class="actions">
+              <button type="submit" class="primary">Рассчитать план</button>
+              <button type="button" class="quiet" data-back>Назад</button>
+            </div>
+          </form>
+        </div>
+        <aside class="side-panel">
+          <h2>Ваши параметры</h2>
+          <dl class="facts compact">
+            <div><dt>Цель</dt><dd>30 000 ₽ в месяц</dd></div>
+            <div><dt>Начало выплат</dt><dd>Январь 2052</dd></div>
+            <div><dt>Период выплат</dt><dd>20 лет</dd></div>
+          </dl>
+          <p class="support">Доход и расходы для предварительной оценки не нужны, если вы уже определили посильный взнос.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section id="result" class="screen" aria-labelledby="result-title" hidden>
+      <div class="page-heading">
+        <div>
+          <h1 id="result-title" tabindex="-1">Ваш план</h1>
+        </div>
+      </div>
+      <div class="result-answer">
+        <div class="result-primary">
+          <div class="small-label">Личная пенсия из накоплений</div>
+          <div class="number-line"><strong class="big" id="result-income"></strong><span>в месяц</span></div>
+          <p class="support">В сегодняшних рублях при неизменных ценах и нулевой доходности.</p>
+          <dl class="result-terms">
+            <div><dt>Начало выплат</dt><dd id="result-start"></dd></div>
+            <div><dt>Срок выплат</dt><dd>20 лет</dd></div>
+            <div><dt>Цель в месяц</dt><dd id="result-target"></dd></div>
+          </dl>
+          <p id="result-explanation" class="outcome"></p>
+        </div>
+        <div class="result-next">
+          <dl class="result-contributions">
+            <div><dt>Ваш взнос в месяц</dt><dd id="result-current"></dd></div>
+            <div><dt>Для цели в месяц</dt><dd id="result-needed"></dd></div>
+          </dl>
+          <div class="actions">
+            <button type="button" class="primary" data-go="contribution">Проверить другой взнос</button>
+            <button type="button" class="quiet" id="save-plan">Сохранить пример</button>
+          </div>
+        </div>
+      </div>
+      <figure class="trajectory" id="result-money-path"></figure>
+      <details class="result-capital">
+        <summary>Сколько нужно накопить</summary>
+        <progress class="goal-progress" id="result-progress" max="100" aria-label="Доля необходимого капитала"></progress>
+        <div class="divided">
+          <div><span class="small-label">Накопится</span><strong id="result-project"></strong></div>
+          <div><span class="small-label">Нужно накопить</span><strong id="result-required"></strong></div>
+        </div>
+        <p id="result-status" class="outcome"></p>
+      </details>
+      <div class="secondary-section">
+        <div>
+          <h2>Как могут работать облигации</h2>
+          <p>Это отдельный учебный сценарий с другим требуемым капиталом. Выплаты идут из купонов и резерва. Возврат номинала учитывается отдельно.</p>
+        </div>
+        <a class="calendar-link" href="#calendar" data-go="calendar">Проверить календарь</a>
+      </div>
+    </section>
+
+    <section id="calendar" class="screen" aria-labelledby="calendar-title" hidden>
+      <div class="page-heading">
+        <div>
+          <button type="button" class="quiet back" data-back>Назад</button>
+          <h1 id="calendar-title" tabindex="-1">Как будут идти выплаты</h1>
+          <p class="lead">Учебная модель облигаций. Выплаты по 30 000 ₽ в месяц в течение 20 лет.</p>
+        </div>
+      </div>
+      <div class="calendar-intro">
+        <div>
+          <span class="small-label">Капитал для модели</span>
+          <strong class="medium" id="bond-required"></strong>
+          <p id="bond-condition" class="support"></p>
+        </div>
+        <div>
+          <span class="small-label">Резерв для выплат</span>
+          <strong class="medium" id="bond-reserve"></strong>
+          <p class="support">Средства на месяцы между выплатами по облигациям.</p>
+        </div>
+      </div>
+      <p class="notice">Календарь построен при условии, что к январю 2052 года накоплен весь необходимый капитал с резервом. Купоны и цены заданы для учебного примера. Рыночные условия, инфляция и налоговые ставки будущих лет не прогнозируются.</p>
+      <div class="scenario-controls">
+        <fieldset class="scenarios">
+          <legend>Условия выплат</legend>
+          <label><input type="radio" name="scenario" value="base" checked> По плану</label>
+          <label><input type="radio" name="scenario" value="stress"> Один купон в 2052 году не поступил</label>
+        </fieldset>
+        <div class="scenario-summary" role="status" aria-atomic="true">
+          <strong id="coverage" class="medium"></strong>
+          <span id="calendar-status"></span>
+        </div>
+      </div>
+      <div class="calendar-summary">
+        <div><span class="small-label">Первый месяц нехватки</span><strong id="first-deficit"></strong></div>
+        <div><span class="small-label">Максимальная нехватка за месяц</span><strong id="max-deficit"></strong></div>
+        <div><span class="small-label">Капитал на конец выплат</span><strong id="terminal-capital"></strong></div>
+      </div>
+      <figure class="coverage-figure">
+        <figcaption><h2>20 лет выплат</h2><p>Каждый столбец показывает год с января по декабрь, сверху вниз. Непокрытые месяцы выделены отдельно.</p></figcaption>
+        <div class="years" id="calendar-years"></div>
+        <div class="coverage-legend"><span><i class="swatch covered"></i> Выплаты покрыты</span><span><i class="swatch uncovered"></i> Есть нехватка</span></div>
+      </figure>
+      <div class="year-details">
+        <div class="year-title"><h2><span id="detail-year"></span> год</h2><label>Выбрать год <select id="year-select"></select></label></div>
+        <p id="year-summary"></p>
+        <p class="support">Погашение облигаций показано отдельно от ежемесячных выплат.</p>
+        <details id="monthly-details">
+          <summary>Помесячный календарь</summary>
+          <div class="table-wrap" role="region" aria-label="Таблица выплат за выбранный год" tabindex="0">
+            <table>
+              <caption class="sr-only">Купоны, резерв, выплаты и погашение облигаций</caption>
+              <thead><tr><th scope="col">Месяц</th><th scope="col">Чистые купоны</th><th scope="col">Из резерва</th><th scope="col">Выплата</th><th scope="col">Не хватает</th><th scope="col">Остаток резерва</th><th scope="col">Погашение</th></tr></thead>
+              <tbody id="month-rows"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" data-back>Вернуться к плану</button>
+      </div>
+    </section>
+
+    <section id="account" class="screen" aria-labelledby="account-title" hidden>
+      <h1 id="account-title" tabindex="-1">Мой пенсионный план</h1>
+      <p class="lead">Пример сохранён на время этой вкладки.</p>
+      <div class="result-grid">
+        <div class="result-primary">
+          <span class="small-label">Накоплено на начало 2027 года</span>
+          <p class="big">500 000 ₽</p>
+          <div class="divided">
+            <div><span class="small-label">Выбранный взнос</span><strong id="account-contribution"></strong><span class="support"> в месяц</span></div>
+            <div><span class="small-label">К началу выплат</span><strong id="account-capital"></strong></div>
+          </div>
+          <div class="phases account-phases" aria-label="25 лет накопления с 2027, 20 лет выплат с 2052">
+            <div class="phase accumulation"><strong>25 лет</strong><span>Накопление</span></div>
+            <div class="phase withdrawals"><strong>20 лет</strong><span>Выплаты</span></div>
+          </div>
+          <div class="phase-dates"><span>2027</span><strong>2052</strong><span>2072</span></div>
+        </div>
+        <aside class="decision">
+          <h2>Доплата к пенсии</h2>
+          <span class="small-label">Доплата из накоплений в месяц</span>
+          <p class="decision-value" id="account-income"></p>
+          <p>Цель 30 000 ₽ в месяц.</p>
+          <button type="button" id="account-result" class="primary">Открыть расчёт</button>
+          <button type="button" id="account-calendar" class="quiet">Проверить выплаты</button>
+        </aside>
+      </div>
+      <figure class="trajectory" id="account-money-path"></figure>
+      <p class="support">Кабинет показывает учебные входы и рассчитанный прогноз. Здесь нет подключённого брокерского счёта.</p>
+      <div class="actions"><button type="button" class="quiet" data-go="home">На главную</button></div>
+    </section>
+
+    <section id="unavailable" class="screen narrow" aria-labelledby="unavailable-title" hidden>
+      <h1 id="unavailable-title" tabindex="-1">Пока не хватает данных для расчёта</h1>
+      <p class="lead">Для нового календаря недостаёт сведений о выплате по облигации. Можно вернуться к вашему плану.</p>
+      <div class="actions"><button type="button" class="primary" data-back>Назад</button></div>
+    </section>
+  </main>
+
+  <template id="money-flow-chart-template">
+    <svg class="money-flow-curve" viewBox="0 0 720 180" preserveAspectRatio="none" aria-hidden="true"></svg>
+  </template>
+
+  <footer class="footer">
+    <div class="shell footer-layout"><span>Личная пенсия</span>
+      <details id="qa-controls" hidden><summary>Проверка состояний</summary><button type="button" class="quiet" data-go="unavailable">Недоступные данные</button></details>
+    </div>
+  </footer>
+</body>
+</html>

@@ -22,6 +22,23 @@
               "type": "integer"
             },
             "required": false
+          },
+          {
+            "in": "header",
+            "name": "X-Expected-Account",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1800,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Expected-Account"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -45,7 +62,42 @@
       "post": {
         "operationId": "createGoal",
         "summary": "Create Goal",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            },
+            "required": false
+          },
+          {
+            "in": "header",
+            "name": "X-Expected-Account",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1800,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Expected-Account"
+            },
+            "required": false
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created",
@@ -53,6 +105,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GoalOutput"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationError"
                 }
               }
             }
@@ -89,6 +161,23 @@
               "type": "string"
             },
             "required": true
+          },
+          {
+            "in": "header",
+            "name": "X-Expected-Account",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1800,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Expected-Account"
+            },
+            "required": false
           },
           {
             "in": "header",
@@ -387,59 +476,6 @@
         "title": "GoalPage",
         "type": "object"
       },
-      "GoalInput": {
-        "additionalProperties": false,
-        "properties": {
-          "monthly_income": {
-            "title": "Monthly Income",
-            "type": "string"
-          },
-          "money_basis": {
-            "enum": [
-              "today",
-              "future"
-            ],
-            "title": "Money Basis",
-            "type": "string"
-          },
-          "payout_start": {
-            "format": "date",
-            "title": "Payout Start",
-            "type": "string"
-          },
-          "payout_months": {
-            "maximum": 1200,
-            "minimum": 1,
-            "title": "Payout Months",
-            "type": "integer"
-          },
-          "initial_capital": {
-            "title": "Initial Capital",
-            "type": "string"
-          },
-          "monthly_contribution": {
-            "title": "Monthly Contribution",
-            "type": "string"
-          },
-          "risk_notes": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Risk Notes",
-            "type": "string"
-          }
-        },
-        "required": [
-          "monthly_income",
-          "money_basis",
-          "payout_start",
-          "payout_months",
-          "initial_capital",
-          "monthly_contribution",
-          "risk_notes"
-        ],
-        "title": "GoalInput",
-        "type": "object"
-      },
       "Error": {
         "properties": {
           "message": {
@@ -451,34 +487,6 @@
           "message"
         ],
         "title": "Error",
-        "type": "object"
-      },
-      "Confirmation": {
-        "additionalProperties": false,
-        "properties": {
-          "confirmed": {
-            "const": true,
-            "title": "Confirmed",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "confirmed"
-        ],
-        "title": "Confirmation",
-        "type": "object"
-      },
-      "OnboardingBudget": {
-        "properties": {
-          "monthly_budget": {
-            "title": "Monthly Budget",
-            "type": "string"
-          }
-        },
-        "required": [
-          "monthly_budget"
-        ],
-        "title": "OnboardingBudget",
         "type": "object"
       },
       "RequestValidationError": {
@@ -530,14 +538,100 @@
         "title": "ValidationIssue",
         "type": "object"
       },
+      "GoalInput": {
+        "additionalProperties": false,
+        "properties": {
+          "monthly_income": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "title": "Monthly Income",
+            "type": "string"
+          },
+          "money_basis": {
+            "enum": [
+              "today",
+              "future"
+            ],
+            "title": "Money Basis",
+            "type": "string"
+          },
+          "payout_start": {
+            "format": "date",
+            "title": "Payout Start",
+            "type": "string"
+          },
+          "payout_months": {
+            "maximum": 1200,
+            "minimum": 1,
+            "title": "Payout Months",
+            "type": "integer"
+          },
+          "initial_capital": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "title": "Initial Capital",
+            "type": "string"
+          },
+          "monthly_contribution": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "title": "Monthly Contribution",
+            "type": "string"
+          },
+          "risk_notes": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Risk Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "monthly_income",
+          "money_basis",
+          "payout_start",
+          "payout_months",
+          "initial_capital",
+          "monthly_contribution",
+          "risk_notes"
+        ],
+        "title": "GoalInput",
+        "type": "object"
+      },
+      "Confirmation": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirmed"
+        ],
+        "title": "Confirmation",
+        "type": "object"
+      },
+      "OnboardingBudget": {
+        "properties": {
+          "monthly_budget": {
+            "title": "Monthly Budget",
+            "type": "string"
+          }
+        },
+        "required": [
+          "monthly_budget"
+        ],
+        "title": "OnboardingBudget",
+        "type": "object"
+      },
       "OnboardingBudgetInput": {
         "additionalProperties": false,
         "properties": {
           "take_home_income": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
             "title": "Take Home Income",
             "type": "string"
           },
           "monthly_expenses": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
             "title": "Monthly Expenses",
             "type": "string"
           }
@@ -549,11 +643,94 @@
         "title": "OnboardingBudgetInput",
         "type": "object"
       },
+      "MoneyPath": {
+        "properties": {
+          "total_contributions": {
+            "title": "Total Contributions",
+            "type": "string"
+          },
+          "total_payouts": {
+            "title": "Total Payouts",
+            "type": "string"
+          },
+          "remaining_capital": {
+            "title": "Remaining Capital",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyPathPoint"
+            },
+            "maxItems": 10,
+            "minItems": 2,
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total_contributions",
+          "total_payouts",
+          "remaining_capital",
+          "points"
+        ],
+        "title": "MoneyPath",
+        "type": "object"
+      },
+      "MoneyPathPoint": {
+        "properties": {
+          "months_elapsed": {
+            "maximum": 2400,
+            "minimum": 0,
+            "title": "Months Elapsed",
+            "type": "integer"
+          },
+          "at": {
+            "format": "date",
+            "title": "At",
+            "type": "string"
+          },
+          "capital": {
+            "title": "Capital",
+            "type": "string"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "string"
+          },
+          "contributed": {
+            "title": "Contributed",
+            "type": "string"
+          },
+          "capital_height_bps": {
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Capital Height Bps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "months_elapsed",
+          "at",
+          "capital",
+          "paid",
+          "contributed",
+          "capital_height_bps"
+        ],
+        "title": "MoneyPathPoint",
+        "type": "object"
+      },
       "OnboardingPreview": {
         "properties": {
           "monthly_budget": {
-            "title": "Monthly Budget",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Budget"
           },
           "as_of": {
             "format": "date",
@@ -590,6 +767,17 @@
           "capital_shortfall": {
             "title": "Capital Shortfall",
             "type": "string"
+          },
+          "monthly_income_shortfall": {
+            "title": "Monthly Income Shortfall",
+            "type": "string"
+          },
+          "capital_progress_percent": {
+            "title": "Capital Progress Percent",
+            "type": "integer"
+          },
+          "money_path": {
+            "$ref": "#/components/schemas/MoneyPath"
           }
         },
         "required": [
@@ -600,7 +788,10 @@
           "projected_monthly_income",
           "required_capital",
           "required_monthly_contribution",
-          "capital_shortfall"
+          "capital_shortfall",
+          "monthly_income_shortfall",
+          "capital_progress_percent",
+          "money_path"
         ],
         "title": "OnboardingPreview",
         "type": "object"
@@ -608,20 +799,13 @@
       "OnboardingPreviewInput": {
         "additionalProperties": false,
         "properties": {
-          "take_home_income": {
-            "title": "Take Home Income",
-            "type": "string"
-          },
-          "monthly_expenses": {
-            "title": "Monthly Expenses",
-            "type": "string"
-          },
           "confirmed": {
             "const": true,
             "title": "Confirmed",
             "type": "boolean"
           },
           "monthly_income": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
             "title": "Monthly Income",
             "type": "string"
           },
@@ -637,17 +821,53 @@
             "type": "integer"
           },
           "initial_capital": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
             "title": "Initial Capital",
             "type": "string"
           },
           "monthly_contribution": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
             "title": "Monthly Contribution",
             "type": "string"
+          },
+          "contribution_mode": {
+            "anyOf": [
+              {
+                "const": "direct",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution Mode"
+          },
+          "take_home_income": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take Home Income"
+          },
+          "monthly_expenses": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Expenses"
           }
         },
         "required": [
-          "take_home_income",
-          "monthly_expenses",
           "confirmed",
           "monthly_income",
           "payout_start",

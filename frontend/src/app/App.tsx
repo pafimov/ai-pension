@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Login } from '../features/auth/Login';
 import { Account } from '../features/goals/Account';
 import { Landing } from '../features/onboarding/Landing';
@@ -15,6 +15,12 @@ const paths: Record<Screen, string> = {
   guide: '/guide',
   account: '/goals',
 };
+const titles: Record<Screen, string> = {
+  home: 'Личная пенсия',
+  onboarding: 'Расчёт личных выплат · Личная пенсия',
+  guide: 'Справка о накоплениях · Личная пенсия',
+  account: 'Мои цели · Личная пенсия',
+};
 
 function currentScreen(): Screen {
   if (window.location.pathname === paths.onboarding) return 'onboarding';
@@ -26,6 +32,9 @@ export function App() {
   const [screen, setScreen] = useState(currentScreen);
   const [hasStarted, setHasStarted] = useState(() => screen === 'onboarding');
   const [session, setSession] = useState<Session | null>(null);
+  const [sessionError, setSessionError] = useState(false);
+  const [sessionAttempt, setSessionAttempt] = useState(0);
+  const previousScreen = useRef(screen);
 
   useEffect(() => {
     function restoreScreen() {
@@ -47,22 +56,30 @@ export function App() {
         if (active) setSession((current) => current ?? value);
       })
       .catch(() => {
-        if (active) setSession((current) => current ?? { user: null });
+        if (active) setSessionError(true);
       });
     return () => {
       active = false;
     };
+  }, [sessionAttempt]);
+
+  useEffect(() => {
+    document.title = titles[screen];
+    if (previousScreen.current !== screen && screen !== 'onboarding') {
+      document.getElementById('main')?.focus({ preventScroll: true });
+    }
+    previousScreen.current = screen;
+  }, [screen]);
+
+  const expireSession = useCallback(() => {
+    setSession({ user: null });
+    document.getElementById('main')?.focus({ preventScroll: true });
   }, []);
 
   function navigate(next: Screen) {
     if (paths[next] !== window.location.pathname) window.history.pushState(null, '', paths[next]);
     setScreen(next);
-    if (next !== 'onboarding') {
-      window.scrollTo(0, 0);
-      window.requestAnimationFrame(() =>
-        document.getElementById('main')?.focus({ preventScroll: true }),
-      );
-    }
+    if (next !== 'onboarding') window.scrollTo(0, 0);
   }
 
   function start() {
@@ -73,6 +90,12 @@ export function App() {
   function logout(value: Session) {
     setSession(value);
     setHasStarted(false);
+    document.getElementById('main')?.focus({ preventScroll: true });
+  }
+
+  function loginToAccount(value: Session) {
+    setSession(value);
+    document.getElementById('main')?.focus({ preventScroll: true });
   }
 
   return (
@@ -106,7 +129,7 @@ export function App() {
               navigate(screen === 'account' ? 'home' : 'account');
             }}
           >
-            {screen === 'account' ? 'На главную' : 'Мои цели'}
+            {screen === 'account' ? 'На главную' : 'Моя пенсия'}
           </button>
         </nav>
       </header>
@@ -125,6 +148,7 @@ export function App() {
             <Onboarding
               active={screen === 'onboarding'}
               session={session}
+              sessionCheckFailed={sessionError && !session}
               onLogin={setSession}
               onExit={() => {
                 navigate('home');
@@ -141,11 +165,34 @@ export function App() {
         {screen === 'guide' && <SavingsGuide hasStarted={hasStarted} onPlan={start} />}
         {screen === 'account' &&
           (session?.user ? (
-            <Account key={session.user.username} user={session.user.username} onLogout={logout} />
+            <Account
+              key={session.user.username}
+              user={session.user.username}
+              onLogout={logout}
+              onSessionExpired={expireSession}
+            />
           ) : session ? (
             <section className="account-sign-in">
               <h1>Мои цели</h1>
-              <Login onLogin={setSession} />
+              <Login onLogin={loginToAccount} />
+            </section>
+          ) : sessionError ? (
+            <section
+              className="card account-unavailable"
+              aria-labelledby="account-unavailable-title"
+            >
+              <h1 id="account-unavailable-title">Мои цели</h1>
+              <p role="alert">Не удалось проверить вход в личный кабинет.</p>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setSessionError(false);
+                  setSessionAttempt((previous) => previous + 1);
+                }}
+              >
+                Повторить проверку
+              </button>
             </section>
           ) : (
             <p role="status">Проверяем вход</p>

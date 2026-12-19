@@ -1,5 +1,7 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
+from urllib.parse import quote
+from uuid import uuid4
 
 import pytest
 from django.contrib.auth.models import User
@@ -44,12 +46,13 @@ def payload(**changes):
     return data | changes
 
 
-def post(client, url, data):
+def post(client, url, data, **headers):
     return client.post(
         url,
         data,
         content_type="application/json",
         HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value,
+        **headers,
     )
 
 
@@ -87,6 +90,78 @@ def test_save_reload_confirm_is_idempotent(client, user):
     assert post(client, url, {"confirmed": True}).json() == first.json()
     assert Goal.objects.count() == 1
     assert client.get("/api/v1/goals")["Cache-Control"] == "no-store, private"
+
+
+def test_retry_creating_goal_keeps_one_draft_and_cannot_change_its_parameters(client, user):
+    headers = {"HTTP_IDEMPOTENCY_KEY": str(uuid4())}
+    first = post(client, "/api/v1/goals", payload(), **headers)
+    retry = post(client, "/api/v1/goals", payload(monthly_income="30000"), **headers)
+    assert first.status_code == retry.status_code == 201
+    assert retry.json() == first.json()
+    conflict = post(client, "/api/v1/goals", payload(monthly_income="31000"), **headers)
+    assert conflict.status_code == 409
+    assert Goal.objects.filter(owner=user).count() == 1
+    assert client.get("/api/v1/goals").json()["items"] == [first.json()]
+
+
+def test_idempotency_scope_is_per_owner(client, user):
+    headers = {"HTTP_IDEMPOTENCY_KEY": str(uuid4())}
+    first = post(client, "/api/v1/goals", payload(), **headers)
+    other = User.objects.create_user(username="other")
+    client.force_login(other)
+    second = post(client, "/api/v1/goals", payload(), **headers)
+    assert first.status_code == second.status_code == 201
+    assert first.json()["id"] != second.json()["id"]
+    assert Goal.objects.get(id=first.json()["id"]).owner == user
+    assert Goal.objects.get(id=second.json()["id"]).owner == other
+    assert client.get("/api/v1/goals").json()["items"] == [second.json()]
+
+
+def test_invalid_idempotency_key_does_not_create_draft(client):
+    response = post(client, "/api/v1/goals", payload(), HTTP_IDEMPOTENCY_KEY="not-a-uuid")
+    assert response.status_code == 422
+    assert Goal.objects.count() == 0
+
+
+def test_retry_existing_goal_after_payout_month_preserves_confirmation(client):
+    headers = {"HTTP_IDEMPOTENCY_KEY": str(uuid4())}
+    data = payload(payout_start="2020-01-01")
+    before = datetime(2020, 1, 31, 23, 59, tzinfo=UTC)
+    after = datetime(2020, 2, 1, 0, 1, tzinfo=UTC)
+    with patch("pension.api.timezone.now", return_value=before):
+        created = post(client, "/api/v1/goals", data, **headers)
+        assert created.status_code == 201
+        url = f"/api/v1/goals/{created.json()['id']}/confirm"
+        confirmed = post(client, url, {"confirmed": True})
+        assert confirmed.status_code == 200
+    with patch("pension.api.timezone.now", return_value=after):
+        replay = post(client, "/api/v1/goals", data, **headers)
+        assert replay.status_code == 201
+        assert replay.json() == confirmed.json()
+        assert post(client, url, {"confirmed": True}).json() == confirmed.json()
+        assert post(client, "/api/v1/goals", data).status_code == 422
+        assert (
+            post(client, "/api/v1/goals", data, HTTP_IDEMPOTENCY_KEY=str(uuid4())).status_code
+            == 422
+        )
+    assert Goal.objects.count() == 1
+
+
+def test_stale_tab_does_not_read_or_write_under_the_active_account(client):
+    current_account = User.objects.create_user(username="Участник")
+    goal = Goal.objects.create(owner=current_account, **payload())
+    client.force_login(current_account)
+    stale = {"HTTP_X_EXPECTED_ACCOUNT": "owner"}
+    assert client.get("/api/v1/goals", **stale).status_code == 401
+    assert post(client, "/api/v1/goals", payload(), **stale).status_code == 401
+    confirm_url = f"/api/v1/goals/{goal.id}/confirm"
+    assert post(client, confirm_url, {"confirmed": True}, **stale).status_code == 401
+    goal.refresh_from_db()
+    assert goal.confirmed_at is None
+    assert Goal.objects.count() == 1
+    active = {"HTTP_X_EXPECTED_ACCOUNT": quote(current_account.username)}
+    assert client.get("/api/v1/goals", **active).json()["items"][0]["id"] == str(goal.id)
+    assert post(client, confirm_url, {"confirmed": True}, **active).status_code == 200
 
 
 def test_session_mutations_require_csrf_and_reject_foreign_origin(client):
@@ -155,6 +230,8 @@ def test_confirmation_invalid_id_error(client):
         {"initial_capital": "-1"},
         {"monthly_income": "0"},
         {"monthly_contribution": "1.001"},
+        {"monthly_contribution": "10.000"},
+        {"monthly_contribution": "1e3"},
         {"initial_capital": 10},
         {"monthly_income": "NaN"},
         {"payout_months": True},
