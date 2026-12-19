@@ -9,9 +9,9 @@
 | 01–06 | [Проблемные интервью](interviews/findings.md) и вопросы для проверки | [0.1b](plan/first-release.md#01b) и [3.3a](plan/first-release.md#33a) |
 | 07–10 | [Расчёт на фиксированном снимке](accumulation-demo.md) и эталоны | [0.2a](plan/first-release.md#02a), 0.3a и [4.0a](plan/expansion.md#40a) |
 | 11–13 | Календарь, резерв и часть стресса есть в ядре | [4.0a](plan/expansion.md#40a), 4.4a, 4.4b и 3.2a |
-| 14–15 | Форма, результат и браузерные проверки | [0.1a](plan/first-release.md#01a), 1.3a, [1.4a](plan/first-release.md#14a) и этап 2 |
+| 14–15 | Форма, результат и браузерные проверки | [0.1a](plan/first-release.md#01a), [1.3a](plan/first-release.md#13a), [1.4a](plan/first-release.md#14a), [визуальная приёмка 1.4e](plan/first-release.md#14e) и этап 2 |
 | 16–20 | Протокол, снимок и сравнение | [Этап 4](plan/expansion.md#41a) |
-| 21 | Проверка диалога | [1.4b](plan/first-release.md#14b), затем [AI.1 и AI.2](plan/expansion.md#ai1) |
+| 21 | Проверка диалога | [Готовые вопросы](plan/first-release.md#14b), [учебное событие](plan/first-release.md#14d), [ввод](plan/expansion.md#ai1), [пропуск взноса](plan/expansion.md#ai2) и [дефицит выплат по FR-10](plan/expansion.md#ai3) |
 | 22 | [Матрица виртуальных испытаний](sandbox-test-plan.md) | [Этап 5](plan/expansion.md#51a) |
 | 23 | Итоговый показ | [Этап 3](plan/demos.md#d3) и две части каждого показа |
 | 24 | Итоги и дальнейшие решения | [4.3a](plan/expansion.md#43a), [6.3a](plan/expansion.md#63a) и [этап 7](plan/expansion.md#71a) |

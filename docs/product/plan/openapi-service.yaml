@@ -38,8 +38,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Session'
-            example:
-              user: null
+              example:
+                user: null
   /api/auth/login:
     post:
       operationId: signIn
@@ -81,9 +81,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SignedInSession'
-            example:
-              user:
-                username: demo-user
+              example:
+                user:
+                  username: demo-user
         '400':
           description: Неверный JSON или недопустимые поля
           headers:
@@ -169,18 +169,19 @@ paths:
       summary: Проверить готовность базы приложения
       description: >-
         Используйте перед направлением трафика к приложению. Запрос не требует сессии. Сервер выполняет
-        проверочный запрос к таблице `pension_goal`. При успехе ответ содержит `status: ready` и код `200`.
-        При ошибке базы ответ содержит `status: unavailable` и код `503`.
+        проверку миграций и ключевых столбцов таблиц целей и версий без чтения данных планов.
+        При успехе ответ содержит `status: ready` и код `200`. Если нужны миграции, у приложения
+        другая версия схемы целей или база недоступна, сервер возвращает `status: unavailable` и код `503`.
       security: []
       responses:
         '200':
-          description: Запрос к таблице pension_goal выполнен
+          description: Проверка схемы прошла
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Ready'
         '503':
-          description: Запрос к таблице pension_goal завершился ошибкой базы данных
+          description: База недоступна или проверка схемы не прошла
           content:
             application/json:
               schema:

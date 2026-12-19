@@ -1,3 +1,4 @@
 * text=auto eol=lf
 *.png binary
 *.zip binary
+artifacts/delivery-plan/*.html -diff linguist-generated=true

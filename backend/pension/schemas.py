@@ -1,17 +1,21 @@
 import re
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from ninja import Schema
 from pydantic import BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
-MONEY_PATTERN = r"^[0-9]+(?:\.[0-9]{1,2})?$"
-MoneyText = Annotated[str, Field(pattern=MONEY_PATTERN)]
+MONEY_PATTERN = r"^0*[0-9]{1,14}(?:\.[0-9]{1,2})?$"
+POSITIVE_MONEY_PATTERN = r"^0*(?:[1-9][0-9]{0,13}(?:\.[0-9]{1,2})?|0\.(?:[1-9][0-9]?|0[1-9]))$"
+MONTH_PATTERN = r"^[0-9]{4}-(?:0[1-9]|1[0-2])-01$"
+MoneyText = Annotated[str, Field(pattern=r"^[0-9]+(?:\.[0-9]{1,2})?$")]
+MoneyInputText = Annotated[str, Field(pattern=MONEY_PATTERN)]
+PositiveMoneyText = Annotated[str, Field(pattern=POSITIVE_MONEY_PATTERN)]
 
 
-def money_is_string(value):
+def money_is_string(value: object) -> str:
     if not isinstance(value, str) or re.fullmatch(MONEY_PATTERN, value) is None:
         raise ValueError("Передавайте сумму десятичной строкой с точностью до копейки")
     return value
@@ -20,25 +24,27 @@ def money_is_string(value):
 Money = Annotated[
     Decimal,
     Field(ge=0, max_digits=16, decimal_places=2),
-    BeforeValidator(money_is_string, json_schema_input_type=MoneyText),
+    BeforeValidator(money_is_string, json_schema_input_type=MoneyInputText),
 ]
 PositiveMoney = Annotated[
     Decimal,
     Field(gt=0, max_digits=16, decimal_places=2),
-    BeforeValidator(money_is_string, json_schema_input_type=MoneyText),
+    BeforeValidator(money_is_string, json_schema_input_type=PositiveMoneyText),
 ]
 PayoutMonths = Annotated[int, Field(strict=True, ge=1, le=1200)]
 InflationScenario = Literal["cbr-2026-12-18"]
 EstimateVersion = Literal["baseline-v1", "fixed-nominal-v1"]
 
 
-def parse_first_day(value):
-    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-01", value):
+def parse_first_day(value: object) -> str:
+    if not isinstance(value, str) or not re.fullmatch(MONTH_PATTERN, value):
         raise ValueError("Укажите первый день месяца в формате ГГГГ-ММ-01")
     return value
 
 
-MonthStart = Annotated[date, BeforeValidator(parse_first_day)]
+MonthStart = Annotated[
+    date, BeforeValidator(parse_first_day), Field(json_schema_extra={"pattern": MONTH_PATTERN})
+]
 
 
 class CalculationInput(Schema):
@@ -51,12 +57,15 @@ class CalculationInput(Schema):
     inflation_scenario: InflationScenario | None = None
 
 
-class PlanInput(Schema):
+class _PlanAmounts(Schema):
     monthly_income: MoneyText
     payout_start: date
     payout_months: PayoutMonths
     initial_capital: MoneyText
     monthly_contribution: MoneyText
+
+
+class PlanInput(_PlanAmounts):
     money_basis: Literal["today"]
 
 
@@ -81,7 +90,7 @@ class GoalSaveInput(CalculationInput):
     estimate_version: Annotated[str, Field(min_length=1, max_length=40)]
 
 
-class LegacyPlanInput(PlanInput):
+class LegacyPlanInput(_PlanAmounts):
     money_basis: Literal["today", "future"]
     risk_notes: str
 
@@ -129,13 +138,13 @@ class OnboardingPreviewInput(CalculationInput):
 
     @field_validator("confirmed", mode="before")
     @classmethod
-    def explicit_boolean(cls, value):
+    def explicit_boolean(cls, value: object) -> Literal[True]:
         if type(value) is not bool or value is not True:
             raise ValueError("Нужно явное подтверждение true")
         return value
 
     @model_validator(mode="after")
-    def fit_monthly_budget(self):
+    def fit_monthly_budget(self) -> Self:
         if self.contribution_mode == "direct":
             if self.model_fields_set & {"take_home_income", "monthly_expenses"}:
                 raise ValueError("Для прямого взноса не нужны поля дохода и расходов")

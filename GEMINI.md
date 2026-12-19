@@ -1,3 +1,3 @@
-# Agent entry point
+# Вход в проект
 
-Read [AGENTS.md](AGENTS.md) and scoped instructions. Do not duplicate or override them here.
+Прочитай [общие правила](AGENTS.md), затем [рабочий цикл](docs/agent-workflow.md). До правок проверь назначения и правила затронутых каталогов. [Проверки и ревью](docs/code-review.md)

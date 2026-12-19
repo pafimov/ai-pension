@@ -1,7 +1,9 @@
-name: ai-pension-starter
+name: ${PENSION_PROJECT:?See docs/development.md and run make init-env}
 x-api: &api
   build: ./backend
-  env_file: .env
+  env_file: ${PENSION_ENV_FILE:-.env}
+  labels:
+    pension.source: ${PENSION_SOURCE:-manual}
   init: true
   restart: unless-stopped
   read_only: true
@@ -37,6 +39,8 @@ services:
       retries: 20
       start_period: 10s
   web:
+    labels:
+      pension.source: ${PENSION_SOURCE:-manual}
     build:
       context: .
       dockerfile: frontend/Dockerfile

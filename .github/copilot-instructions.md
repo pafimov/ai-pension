@@ -1,1 +1,3 @@
-Use the root AGENTS.md and scoped backend/AGENTS.md or frontend/AGENTS.md. Read docs/architecture.md and docs/product/traceability.md. Follow the same check, documentation and commit workflow.
+# Вход в проект
+
+Прочитай [общие правила](../AGENTS.md), затем [рабочий цикл](../docs/agent-workflow.md). До правок проверь назначения и правила затронутых каталогов. [Проверки и ревью](../docs/code-review.md)

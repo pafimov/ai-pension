@@ -1,8 +1,11 @@
 from datetime import UTC, date, datetime
 
 import pytest
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.db.migrations.recorder import MigrationRecorder
 
 BEFORE = [("pension", "0001_initial")]
 AFTER = [("pension", "0004_require_revision_goal")]
@@ -26,11 +29,25 @@ def migrate(targets):
     return executor.loader.project_state(targets).apps
 
 
+@pytest.mark.django_db
+def test_readiness_rejects_applied_migration_with_missing_dependency(client):
+    MigrationRecorder(connection).record_unapplied("pension", "0003_group_retirement_goals")
+    response = client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json() == {"status": "unavailable"}
+    with pytest.raises(CommandError, match="Database schema is not ready"):
+        call_command("check_release")
+
+
 @pytest.mark.django_db(transaction=True)
-def test_migration_groups_all_legacy_inputs_and_restores_owner_on_rollback():
+def test_migration_groups_all_legacy_inputs_and_restores_owner_on_rollback(client):
     latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
     try:
         legacy_apps = migrate(BEFORE)
+        assert client.get("/health/live").status_code == 200
+        assert client.get("/health/ready").status_code == 503
+        with pytest.raises(CommandError, match="schema"):
+            call_command("check_release")
         user_model = legacy_apps.get_model("auth", "User")
         legacy_goal = legacy_apps.get_model("pension", "Goal")
         first = user_model.objects.create(username="first")
@@ -94,3 +111,5 @@ def test_migration_groups_all_legacy_inputs_and_restores_owner_on_rollback():
         assert repeated_goal.active_revision is None
     finally:
         migrate(latest)
+    assert client.get("/health/ready").status_code == 200
+    call_command("check_release")

@@ -1,13 +1,7 @@
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 
 const root = new URL('../../', import.meta.url);
 const swagger = new URL('artifacts/delivery-plan/swagger.html#1', root);
-
-test.beforeAll(() => {
-  execFileSync('make', ['swagger'], { cwd: fileURLToPath(root) });
-});
 
 test('локальный Swagger раскрывает ссылки OpenAPI и примеры после смены схемы', async ({
   page,

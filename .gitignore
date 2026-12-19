@@ -14,5 +14,9 @@ playwright-report/
 test-results/
 *.sqlite3
 .DS_Store
-artifacts/
+/artifacts/*
+!/artifacts/delivery-plan/
+/artifacts/delivery-plan/*
+!/artifacts/delivery-plan/index.html
+!/artifacts/delivery-plan/swagger.html
 *.tsbuildinfo
