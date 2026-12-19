@@ -127,6 +127,8 @@ for (const { name, viewport, isMobile } of viewports) {
     test('a guest makes a 25-year contribution plan without a salary questionnaire', async ({
       page,
     }) => {
+      const inflationMethod =
+        /в расчёте доход от вложений после налогов и комиссий покрывает рост цен/i;
       const errors = unexpectedErrors(
         page,
         (url, message) => isMobile && url.endsWith(previewPath) && message.includes('503'),
@@ -135,9 +137,7 @@ for (const { name, viewport, isMobile } of viewports) {
       const landingTitle = 'Личная пенсия в сегодняшних рублях';
       await expect(page.getByRole('heading', { name: landingTitle, level: 1 })).toBeVisible();
       await expect(
-        page
-          .getByRole('region', { name: landingTitle })
-          .getByText(/доход от вложений после налогов и комиссий должен покрывать инфляцию/i),
+        page.getByRole('region', { name: landingTitle }).getByText(inflationMethod),
       ).toBeVisible();
       const example = page.getByRole('figure', { name: 'Пример расчёта', exact: true });
       await expect(example.getByText(/^105\s210,67\s₽(?: в месяц)?$/)).toBeVisible();
@@ -169,6 +169,7 @@ for (const { name, viewport, isMobile } of viewports) {
         level: 1,
       });
       await expect(goalHeading).toBeFocused();
+      await expect(page.getByRole('complementary').getByText(inflationMethod)).toBeVisible();
       const next = page.getByRole('button', { name: 'Продолжить', exact: true });
       const target = page.getByLabel('Желаемая пенсия в месяц, ₽', { exact: true });
       await expect(target).toHaveAccessibleDescription(/для комфортной жизни сегодня/);
