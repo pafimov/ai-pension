@@ -1,18 +1,78 @@
-import json
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal as D
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from django.core.management import call_command
 from django.test import Client
 
-from pension.domain.scenario import calculate_scenario
-from pension.long_horizon_example import INPUTS, LIMITS, SKIPPED_COUPON, SNAPSHOT
+from pension.domain.capital import ZERO
+from pension.domain.scenario import (
+    ScenarioInput,
+    ScenarioLimits,
+    TerminalPositionValue,
+    calculate_scenario,
+)
+from pension.domain.snapshot import Event, Payment, Position, Snapshot
 from pension.onboarding import build_preview
 from pension.schemas import OnboardingPreviewInput
+
+AS_OF = date(2027, 1, 1)
+PAYOUT_START = date(2052, 1, 1)
+PAYOUT_YEARS = 20
+PAYOUT_END = date(PAYOUT_START.year + PAYOUT_YEARS - 1, 12, 20)
+ISSUES = ("EDU-LONG-01", "EDU-LONG-02")
+
+POSITIONS = tuple(
+    Position(
+        issue,
+        clean_price=D("998.33"),
+        accrued_per_bond=ZERO,
+        lot_size=1,
+        lots=3000,
+        purchase_fee=D("10"),
+    )
+    for issue in ISSUES
+)
+COUPONS = tuple(
+    Event(issue, f"coupon-{year}-{quarter}", date(year, quarter * 3, 20), "coupon")
+    for year in range(PAYOUT_START.year, PAYOUT_START.year + PAYOUT_YEARS)
+    for quarter in range(1, 5)
+    for issue in ISSUES
+)
+PRINCIPALS = tuple(Event(issue, "principal", PAYOUT_END, "principal") for issue in ISSUES)
+SKIPPED_COUPON = COUPONS[0]
+
+SNAPSHOT = Snapshot(
+    version="long-horizon-v1",
+    tax_version="explicit-net-coupons-v1",
+    currency="RUB",
+    valuation_date=PAYOUT_START,
+    positions=POSITIONS,
+    expected_events=COUPONS + PRINCIPALS,
+    payments=tuple(Payment(event, D("45000")) for event in COUPONS)
+    + tuple(Payment(event, D("3000000")) for event in PRINCIPALS),
+)
+
+INPUTS = ScenarioInput(
+    as_of=AS_OF,
+    monthly_income=D("30000"),
+    money_basis="today",
+    payout_start=PAYOUT_START,
+    payout_months=PAYOUT_YEARS * 12,
+    initial_capital=D("500000"),
+    monthly_contribution=D("15000"),
+    annual_inflation=ZERO,
+    monthly_accumulation_rate=ZERO,
+)
+
+LIMITS = ScenarioLimits(
+    version="long-horizon-demo-v1",
+    max_issue_share=D("0.5"),
+    minimum_terminal_capital=ZERO,
+    terminal_values=tuple(TerminalPositionValue(issue, ZERO) for issue in ISSUES),
+    monthly_reinvestment_rate=ZERO,
+)
 
 
 def test_long_horizon_conditionally_covers_twenty_years_and_preserves_principal():
@@ -49,9 +109,11 @@ def test_long_horizon_conditionally_covers_twenty_years_and_preserves_principal(
         ("0", "500000", "5550000"),
         ("18500", "6050000", "0"),
         ("20000", "6500000", "0"),
+        ("22333.34", "7200002", "0"),
+        ("25000", "8000000", "0"),
     ],
 )
-def test_demo_contribution_alternatives(contribution, available, shortfall):
+def test_bond_contribution_alternatives(contribution, available, shortfall):
     inputs = replace(INPUTS, monthly_contribution=D(contribution))
     result = calculate_scenario(inputs, SNAPSHOT, limits=LIMITS)
     assert result.accumulation.available_capital == D(available)
@@ -66,6 +128,9 @@ def test_long_horizon_skip_one_quarterly_coupon_exposes_two_months_of_shortfall(
     assert calendar is not None
     assert result.calendar == before.calendar
     assert result.opening_reserve == before.opening_reserve
+    expected_months = [date(year, month, 1) for year in range(2052, 2072) for month in range(1, 13)]
+    assert [row.cash_flow.month for row in calendar.months] == expected_months
+    assert [row.cash_flow.month for row in result.calendar.months] == expected_months
     assert calendar.covered_months == 238
     assert calendar.first_deficit_month == date(2052, 4, 1)
     assert calendar.max_shortfall == D("30000")
@@ -80,7 +145,12 @@ def test_long_horizon_skip_one_quarterly_coupon_exposes_two_months_of_shortfall(
     )
     assert calendar.months[2].cash_flow.net_coupon == D("45000")
     assert calendar.months[2].ending_reserve == D("15000")
+    assert calendar.months[3].shortfall == D("15000")
+    assert calendar.months[3].cash_flow.net_coupon == ZERO
+    assert calendar.months[3].ending_reserve == ZERO
     assert calendar.months[5].ending_reserve == D("60000")
+    assert sum(row.cash_flow.principal for row in calendar.months) == D("6000000")
+    assert calendar.months[-1].ending_reserve == D("60000")
     assert calendar.months[6:] == before.calendar.months[6:]
 
 
@@ -106,41 +176,38 @@ def test_long_horizon_preview_spends_capital_and_has_distinct_results():
     assert preview.required_monthly_contribution == "22333.34"
 
 
-@pytest.mark.parametrize(
-    ("scenario", "income"), [(None, "20833.33"), ("cbr-2026-12-18", "14013.17")]
-)
-def test_d0_swagger_preview_matches_the_selected_price_scenario(scenario, income):
+def post_preview(**changes):
     client = Client(enforce_csrf_checks=True)
     client.get("/api/auth/session")
     example = OnboardingPreviewInput.model_json_schema()["example"]
     with patch("pension.api.timezone") as clock:
-        clock.now.return_value = datetime(2026, 12, 1, tzinfo=UTC)
+        clock.now.return_value = datetime(2027, 1, 1, tzinfo=UTC)
         response = client.post(
             "/api/v1/onboarding/preview",
-            example | {"payout_start": "2051-12-01", "inflation_scenario": scenario},
+            example | changes,
             content_type="application/json",
             HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value,
         )
     assert response.status_code == 200
-    result = response.json()
+    return response.json()
+
+
+@pytest.mark.parametrize(
+    ("scenario", "income"), [(None, "20833.33"), ("cbr-2026-12-18", "14013.17")]
+)
+def test_d0_swagger_preview_matches_the_selected_price_scenario(scenario, income):
+    result = post_preview(inflation_scenario=scenario)
     assert result["months_to_payout"] == 300
     assert result["inflation_scenario"] == scenario
     assert result["projected_monthly_income"] == income
 
 
-def test_export_long_horizon_demo_contains_all_months_and_server_preview(tmp_path):
-    output = tmp_path / "data.js"
-    call_command("export_long_horizon_demo", output)
-    published = Path(__file__).resolve().parents[2] / "docs/product/stage-0/prototype/data.js"
-    assert output.read_bytes() == published.read_bytes()
-    source = output.read_text(encoding="utf-8")
-    data = json.loads(source.removeprefix("window.PENSION_DEMO = ").removesuffix(";\n"))
-    choices = {choice["key"]: choice for choice in data["choices"]}
-    assert data["accumulation_months"] == 300
-    assert data["payout_months"] == 240
-    assert data["payout_end"] == "2071-12-01"
-    assert set(choices) == {"0.00", "15000.00", "18500.00", "22333.34", "25000.00"}
-    preview = choices["15000.00"]["preview"]
+def test_long_horizon_preview_repeats_the_same_dated_payments_via_http():
+    preview = post_preview(inflation_scenario=None)
+    assert preview == post_preview(inflation_scenario=None)
+    assert preview["as_of"] == "2027-01-01"
+    assert preview["months_to_payout"] == 300
+    assert preview["projected_capital"] == "5000000.00"
     assert preview["projected_monthly_income"] == "20833.33"
     assert preview["monthly_income_shortfall"] == "9166.67"
     assert preview["capital_progress_percent"] == 69
@@ -148,6 +215,9 @@ def test_export_long_horizon_demo_contains_all_months_and_server_preview(tmp_pat
     assert money_path["total_contributions"] == "4500000.00"
     assert money_path["total_payouts"] == "4999999.20"
     assert money_path["remaining_capital"] == "0.80"
+    assert D(money_path["total_payouts"]) + D(money_path["remaining_capital"]) == D(
+        preview["projected_capital"]
+    )
     points = {point["months_elapsed"]: point for point in money_path["points"]}
     assert points[300] == {
         "months_elapsed": 300,
@@ -173,14 +243,11 @@ def test_export_long_horizon_demo_contains_all_months_and_server_preview(tmp_pat
         "contributed": "4500000.00",
         "capital_height_bps": 0,
     }
-    assert choices["22333.34"]["preview"]["capital_shortfall"] == "0.00"
-    assert choices["18500.00"]["bond"]["capital_shortfall"] == "0.00"
-    base = data["bond"]["base"]
-    stress = data["bond"]["stress"]
-    assert base["covered_months"] == 240
-    assert stress["covered_months"] == 238
-    assert base["terminal_capital"] == stress["terminal_capital"] == "6060000.00"
-    assert len(base["years"]) == len(stress["years"]) == 20
-    assert all(len(year["months"]) == 12 for year in base["years"] + stress["years"])
-    assert stress["years"][0]["months"][3]["shortfall"] == "15000.00"
-    assert stress["years"][0]["months"][3]["reserve_used"] == "15000.00"
+
+
+def test_long_horizon_minimum_contribution_is_sufficient_to_the_kopeck():
+    below = post_preview(inflation_scenario=None, monthly_contribution="22333.33")
+    enough = post_preview(inflation_scenario=None, monthly_contribution="22333.34")
+    assert below["capital_shortfall"] == "1.00"
+    assert enough["capital_shortfall"] == "0.00"
+    assert enough["projected_monthly_income"] == "30000.00"

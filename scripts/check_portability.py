@@ -41,17 +41,6 @@ public_hosts = {
 }
 reference_hosts_by_file = {
     "docs/adr/004-onboarding-preview.md": {"www.cbr.ru"},
-    "docs/product/stage-0/design-references.md": {
-        "cdn.projectionlab.com",
-        "designsystem.digital.gov",
-        "developers.openai.com",
-        "eng.wealthfront.com",
-        "projectionlab.com",
-        "www.betterment.com",
-        "www.moneyhelper.org.uk",
-        "www.schwab.com",
-        "www.wealthfront.com",
-    },
     "docs/product/customer-experience.md": {
         "design-system.service.gov.uk",
         "developers.openai.com",

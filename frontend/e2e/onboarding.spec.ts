@@ -292,7 +292,31 @@ for (const { name, viewport, isMobile } of viewports) {
       await expect(moneyPath.getByText(/^105\s210,67\s₽ в месяц$/)).toBeVisible();
       const dateSelect = moneyPath.getByLabel('Контрольная дата', { exact: true });
       const dateAmounts = moneyPath.locator('.money-path-inspection');
+      await expect(dateSelect).toHaveValue('300');
+      await expect(dateAmounts.getByText(/^25\s250\s562,40\s₽$/)).toBeVisible();
+      await page.getByRole('button', { name: /Принять .* в месяц/ }).press('Tab');
+      await expect(dateSelect).toBeFocused();
+      const chart = await moneyPath.locator('svg').evaluate((svg) => {
+        const [saving, payout] = svg.querySelectorAll('polyline');
+        if (!saving || !payout) throw new Error('Missing accumulation or payout line');
+        const first = saving.points.getItem(0);
+        const peak = saving.points.getItem(saving.points.length - 1);
+        const split = payout.points.getItem(0);
+        const last = payout.points.getItem(payout.points.length - 1);
+        return {
+          continuous: peak.x === split.x && peak.y === split.y,
+          risesThenFalls: first.y > peak.y && last.y > peak.y,
+          share: (peak.x - first.x) / (last.x - first.x),
+          startOfPayments: peak.x,
+          endOfPayments: last.x,
+        };
+      });
+      expect(chart).toMatchObject({ continuous: true, risesThenFalls: true });
+      expect(chart.share).toBeCloseTo(300 / 540, 4);
+      const marker = moneyPath.locator('.money-path-selected-line');
+      expect(Number(await marker.getAttribute('x1'))).toBeCloseTo(chart.startOfPayments, 4);
       await dateSelect.selectOption('540');
+      expect(Number(await marker.getAttribute('x1'))).toBeCloseTo(chart.endOfPayments, 4);
       await expect(dateAmounts.getByText(/^25\s250\s560,80\s₽$/)).toBeVisible();
       await expect(dateAmounts.getByText(/^1,60\s₽$/)).toBeVisible();
       await dateSelect.selectOption('301');
