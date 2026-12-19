@@ -1,26 +1,26 @@
 import { pathToFileURL } from 'node:url';
-import { cards, git, inputs, journalEntries, load, read } from './plan.mjs';
+import { documentation, git, taskFile, load, markdown, raw } from './plan.mjs';
 import { visionFile, visionSet } from './requirements.mjs';
 
-const worklog = 'docs/worklog.md';
 const scope = [
   /^(backend|frontend|infra|scripts|contracts|\.github\/workflows|\.githooks)\//,
   /^(Makefile|compose[^/]*\.yaml|\.env\.example|\.dockerignore)$/,
   /^docs\/product\/plan\/openapi-/,
 ];
 
-function counts(entries) {
-  const seen = new Map();
-  for (const entry of entries.values()) {
-    for (const review of entry.reviews) {
-      const key = JSON.stringify(review);
-      seen.set(key, (seen.get(key) ?? 0) + 1);
-    }
+function previousAcceptances(sources) {
+  const checked = new Set();
+  for (const text of sources) {
+    const { nodes } = markdown(text);
+    nodes.forEach((heading, i) => {
+      if (heading.type === 'heading' && heading.depth === 3 && nodes[i + 1]?.children?.[0]?.checked)
+        checked.add(raw(heading));
+    });
   }
-  return seen;
+  return checked;
 }
 
-export function checkReview(paths, before, after, accepted = new Map()) {
+export function checkReview(paths, messages, accepted = new Map()) {
   const changed = new Set(paths);
   const vision = changed.has(visionFile);
   if (vision) {
@@ -36,31 +36,30 @@ export function checkReview(paths, before, after, accepted = new Map()) {
     !paths.some((file) => scope.some((pattern) => pattern.test(file)))
   )
     return;
-  const previous = counts(journalEntries(before));
-  const entries = journalEntries(after);
-  const added = counts(entries);
-  const reviewed = new Set();
+  const decisions = [...accepted];
+  const latest = messages.split('\0').find((body) => /^Документация:/m.test(body)) ?? '';
+  for (const [, value] of latest.matchAll(/^Документация:[ \t]*(.*)$/gm))
+    decisions.push(['коммит', value.trim()]);
+  if (!decisions.length)
+    throw new Error(
+      vision
+        ? 'В решении о документации укажите ' + visionFile
+        : 'Добавьте в тело коммита строку «Документация: путь.md» или «Документация: Без изменений. Причина». См. docs/code-review.md',
+    );
   let visionReviewed = false;
-  for (const [section, entry] of entries) {
-    for (const review of entry.reviews) {
-      const key = JSON.stringify(review);
-      if (added.get(key) <= (previous.get(key) ?? 0)) continue;
-      if (!review.unchanged && review.links.includes(visionFile)) visionReviewed = true;
-      if (review.unchanged || review.links.some((path) => changed.has(path))) reviewed.add(section);
+  for (const [source, value] of decisions) {
+    let docs;
+    try {
+      docs = documentation(value);
+    } catch (error) {
+      throw new Error(source + ' · ' + error.message);
+    }
+    for (const path of docs) {
+      if (!changed.has(path)) throw new Error(source + ' · Документация. В изменениях нет ' + path);
+      if (path === visionFile) visionReviewed = true;
     }
   }
-  for (const [id, section] of accepted) {
-    if (!reviewed.has(section))
-      throw new Error(id + ' · добавьте решение о документации в запись о приёмке задачи');
-  }
-  if (vision && !visionReviewed)
-    throw Error(
-      'В docs/worklog.md нужна новая запись о документации со ссылкой на product/vision.md',
-    );
-  if (reviewed.size) return;
-  throw new Error(
-    'В docs/worklog.md добавьте **Документация.** со ссылкой на изменённый документ или «Без изменений.» с причиной. См. docs/code-review.md',
-  );
+  if (vision && !visionReviewed) throw new Error('В решении о документации укажите ' + visionFile);
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
@@ -70,17 +69,16 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     ...git('diff', '--no-renames', '--name-only', '-z', base, '--').split('\0'),
     ...git('ls-files', '--others', '--exclude-standard', '-z').split('\0'),
   ];
-  const before = git('show', base + ':' + worklog);
   const accepted = new Map();
-  if (inputs.some((file) => files.includes(file))) {
-    const oldSources = Object.fromEntries(
-      inputs.map((file) => [file, git('show', base + ':' + file)]),
-    );
-    const previous = cards(oldSources, {}, journalEntries(before));
+  if (files.includes(taskFile)) {
+    const plans = git('ls-tree', '-r', '-z', '--name-only', base, '--', 'docs/product/plan')
+      .split('\0')
+      .filter((file) => file.endsWith('.md'));
+    const previous = previousAcceptances(plans.map((file) => git('show', base + ':' + file)));
     for (const [id, card] of load().items) {
-      if (card.state === 'done' && previous.get(id)?.state !== 'done')
-        accepted.set(id, card.evidence);
+      if (card.state === 'done' && !previous.has(id)) accepted.set(id, card.evidence.docs);
     }
   }
-  checkReview(files, before, read(worklog), accepted);
+  const messages = git('log', '--no-merges', '-z', '--format=%b', base + '..HEAD', '--');
+  checkReview(files, messages, accepted);
 }

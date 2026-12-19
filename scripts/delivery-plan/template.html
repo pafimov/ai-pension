@@ -15,7 +15,7 @@
 </div></header>
 <main class="wrap">
  <section id="board" aria-labelledby="heading">
- <div class="headline"><div><h1 id="heading">Доска задач</h1><p class="intro"><span id="subtitle"></span><a id="open-vision" href="#vision" aria-haspopup="dialog">Образ продукта</a></p></div>
+ <div class="headline"><div><h1 id="heading">Доска задач</h1><p class="intro"><span id="subtitle"></span><a id="open-vision" href="#vision" aria-haspopup="dialog">Образ продукта</a><a href="#capabilities">Что работает сейчас</a></p></div>
  <div class="progress"><div><span id="counts"></span><strong id="percent"></strong></div><progress aria-labelledby="counts" id="progress" value="0" max="1">0</progress></div></div>
  <div id="stages" role="group" aria-label="Этапы"></div>
  <select id="mobile-stage" aria-label="Этап проекта"></select>
@@ -52,11 +52,25 @@
 <dialog id="detail" aria-labelledby="title"><div class="dhead"><span class="code" id="number"></span><button aria-label="Закрыть" class="close">×</button></div><div class="pad">
  <h2 id="title"></h2><p id="status"></p>
  <div class="actions"><button id="copy" class="primary">Скопировать поручение</button><button id="edit" class="plain">Изменить статус</button></div>
- <form id="update" hidden><label>Действие<select id="action"></select></label><label>Исполнитель<input id="owner" maxlength="48" required placeholder="Имя или псевдоним"></label><label id="scope-label"><span>Область работы</span><input id="scope" maxlength="240" required></label><label id="next-label">Следующий шаг или причина блокировки<input id="next" maxlength="240" required></label><button class="primary" type="submit">Сохранить</button></form>
+ <form id="update" hidden>
+  <label>Действие<select id="action"></select></label>
+  <label>Исполнитель<input id="owner" maxlength="48" required placeholder="Имя или псевдоним"></label>
+  <fieldset id="assignment-fields">
+   <label>Область работы<input id="scope" maxlength="240" required></label>
+   <label>Следующий шаг или причина блокировки<input id="next" maxlength="240" required></label>
+  </fieldset>
+  <fieldset id="acceptance-fields" hidden disabled>
+   <label>Итог<textarea id="outcome" rows="2" maxlength="240" required placeholder="Что изменилось"></textarea></label>
+   <label>Проверка<textarea id="verification" rows="2" maxlength="240" required placeholder="Что проверили и с каким результатом"></textarea></label>
+   <label>Документация<textarea id="documentation" rows="2" maxlength="240" required aria-describedby="documentation-hint"></textarea></label>
+   <small id="documentation-hint">Укажите основные изменённые файлы Markdown от корня через запятую, например <code>docs/architecture.md</code>. Если правки не нужны, напишите «Без изменений.» и объясните почему.</small>
+  </fieldset>
+  <button class="primary" type="submit">Сохранить</button>
+ </form>
  <div id="feedback" role="status"></div><div id="description"></div>
  </div></dialog>
 <dialog id="zoom" aria-labelledby="caption"><div class="dhead"><strong id="caption"></strong><button class="close" aria-label="Закрыть">×</button></div><div class="zoom-tools"><button id="fit" aria-pressed="true">По ширине</button><button id="actual" aria-pressed="false">100%</button><button id="minus" aria-label="Уменьшить">−</button><button id="plus" aria-label="Увеличить">+</button></div><div class="canvas" tabindex="0"><img alt=""></div></dialog>
 <dialog id="help" aria-labelledby="help-title"><div class="dhead"><strong id="help-title">Как обновить доску</strong><button class="close" aria-label="Закрыть">×</button></div>
-<div class="pad"><p id="mode-text"></p><p>Состояние задач хранится в Git. Для изменения статуса запустите в рабочей ветке <code>make desk</code> и откройте напечатанный адрес.</p><p>После редактирования карточек вручную выполните <code>make demo</code>. Отправьте изменения через PR. На другом устройстве обновите копию репозитория.</p><p><a href="../../docs/agent-workflow.md">Правила работы</a> · <a href="../../docs/worklog.md">Журнал проверок</a></p></div></dialog>
+<div class="pad"><p id="mode-text"></p><p>Состояние задач хранится в Git. Для изменения статуса запустите в рабочей ветке <code>make desk</code> и откройте напечатанный адрес.</p><p>После редактирования карточек вручную выполните <code>make board</code>. При изменении Swagger выполните <code>make demo</code>. После слияния в <code>main</code> обновите копию репозитория на другом устройстве.</p><p><a href="../../docs/agent-workflow.md">Правила работы</a> · <a href="../../docs/code-review.md#как-зафиксировать-результат">Как зафиксировать результат</a></p></div></dialog>
 <script>@@JS@@</script>
 </body></html>

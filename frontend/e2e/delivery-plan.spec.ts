@@ -3,17 +3,13 @@ import { expect, test } from '@playwright/test';
 
 const root = new URL('../../', import.meta.url);
 const plan = new URL('artifacts/delivery-plan/index.html', root);
-const sources = ['first-release', 'expansion'].map((file) =>
-  readFileSync(new URL(`docs/product/plan/${file}.md`, root), 'utf8'),
-);
-const tasks = sources.flatMap((source) =>
-  [...source.matchAll(/^### ([\w.]+)\s+- \[([ x])\] \*\*(.+?)\*\*/gm)].map(
-    ([, id, mark, title]) => ({
-      id,
-      done: mark === 'x',
-      title: title?.replace(/\.$/, ''),
-    }),
-  ),
+const source = readFileSync(new URL('docs/product/plan/tasks.md', root), 'utf8');
+const tasks = [...source.matchAll(/^### ([\w.]+)\s+- \[([ x])\] \*\*(.+?)\*\*/gm)].map(
+  ([, id, mark, title]) => ({
+    id,
+    done: mark === 'x',
+    title: title?.replace(/\.$/, ''),
+  }),
 );
 const done = tasks.filter((task) => task.done).length;
 
@@ -86,6 +82,26 @@ test('доска показывает каждый пункт плана, отк
     await page.locator('#reset').click();
   }
   expect(errors).toEqual([]);
+});
+
+test('с доски доступны текущие возможности и связанные с ними задачи без сети', async ({
+  page,
+}) => {
+  await page.context().setOffline(true);
+  await page.goto(plan.href);
+  await page.setViewportSize({ width: 390, height: 840 });
+  await page.locator('#board a[href="#capabilities"]').click();
+  const status = page.locator('#capabilities');
+  await expect(status).toBeVisible();
+  await expect(status.getByRole('heading', { name: 'Состояние требований' })).toBeVisible();
+  expect(await status.locator('.tabular').evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(
+    true,
+  );
+  await status.locator('a[href="#task-1.4b"]').first().click();
+  await expect(page.locator('#status')).toHaveText('Готово');
+  await expect(page.locator('#description')).toContainText('Проверка.');
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(new URL('#capabilities', plan).href);
 });
 
 test('образ продукта открывается с доски и из карточки без потери места', async ({ page }) => {

@@ -1,34 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cards, journalEntries, raw, markdown, stageGoals, taskGoal } from './plan.mjs';
+import { cards, raw, markdown, stageGoals, taskGoal } from './plan.mjs';
 import { checkReview } from './review.mjs';
-import { change } from './task.mjs';
+import { boardFiles, change } from './task.mjs';
 
 const id = '1.4b';
 const open = '### 1.4b\n\n- [ ] **Чат.** Проверить ответы.';
-const anchor = '14b-чат';
-const done = '### 1.4b\n\n- [x] **Чат.** Проверить ответы. [Результат](../../worklog.md#14b-чат)';
-const journal = journalEntries(`# Журнал разработки
-
-## Смежная задача
-
-Проверена 11.4b.
-
-## 1.4b. Чат
-
-Оба ответа проверены.
-
-**Документация.** Обновили [путь](product/customer-experience.md).
-
-## Проверка
-
-[Карточка 1.4b](plan.md#14b)
-
-**Документация.** Без изменений. Исправлена опечатка в подписи.
-
-## Новая запись
-
-Пример для 1.4b.`);
+const checked = open.replace('[ ]', '[x]');
+const result = 'Чат отвечает на два вопроса.';
+const checks = 'Оба ответа проверены в браузере.';
+const docs = 'docs/api.md, docs/architecture.md';
+const unchanged = 'Без изменений. Исправлена опечатка в подписи.';
+const paragraphs = [`**Итог.** ${result}`, `**Проверка.** ${checks}`, `**Документация.** ${docs}`];
+const done = [checked, ...paragraphs].join('\n\n');
 const assignment = {
   state: 'active',
   owner: 'eva',
@@ -38,11 +22,27 @@ const assignment = {
   next: 'Проверить ответы',
 };
 const { owner, branch, base, scope, next } = assignment;
+const finish = ['finish', id, owner, result, checks, docs];
 
 function snapshot(statuses = {}, text = open) {
   const sources = { 'plan.md': text };
-  return { sources, statuses, journal, items: cards(sources, statuses, journal) };
+  return { sources, statuses, items: cards(sources, statuses) };
 }
+
+test('the desk serves only tracked source files linked by the board', () => {
+  const linked = 'backend/tests/test_api.py';
+  const tracked = [
+    linked,
+    'docs/api.md',
+    'frontend/src/private.ts',
+    '.env',
+    'frontend/package.json',
+  ];
+  const html = [linked + '#example', 'frontend/missing.ts', '.env', 'frontend/package.json']
+    .map((path) => `<a href="../../${path}">link</a>`)
+    .join('');
+  assert.deepEqual([...boardFiles(html, tracked)], [linked, 'docs/api.md']);
+});
 
 test('cards keep the acceptance criteria separate from stage exits and adjacent tasks', () => {
   const text = `${open}\n\n**Приёмка.** Два ответа.\n\n**Выход 1.** Демо.\n\n### AI.2\n\n- [ ] **Поиск.**`;
@@ -58,23 +58,42 @@ test('cards keep the acceptance criteria separate from stage exits and adjacent 
 test('cards reject malformed IDs, duplicate IDs and missing titles', () => {
   assert.throws(() => snapshot({}, open.replace(id, '1.4')), /формат ID/);
   assert.throws(() => snapshot({}, `${open}\n\n${open}`), /уникальность/);
-  assert.throws(() => cards({ first: open, second: open }, {}, journal), /уникальность/);
+  assert.throws(() => cards({ first: open, second: open }, {}), /уникальность/);
   assert.throws(() => snapshot({}, open.replace('**Чат.**', 'Чат.')), /название/);
 });
 
 test('a second unchecked task under an accepted ID cannot disappear from the board', () => {
-  assert.throws(() => snapshot({}, `${done}\n- [ ] **Второй вопрос.**`), /один флажок/);
+  const extra = done.replace(checked, `${checked}\n- [ ] **Второй вопрос.**`);
+  assert.throws(() => snapshot({}, extra), /один флажок/);
   assert.throws(() => snapshot({}, `${done}\n\nТекст.\n\n- [ ] **Вопрос.**`), /Лишний пункт/);
   assert.throws(() => snapshot({}, '### 1.4b\n\n- **Чат.**'), /один флажок/);
 });
 
-test('accepted cards require a worklog link to an existing section and no open status', () => {
-  assert.equal(snapshot({}, done).items.get(id).state, 'done');
-  assert.throws(() => snapshot({}, open.replace('[ ]', '[x]')), /журнал/);
-  for (const other of ['missing', 'новая-запись', 'смежная-задача'])
-    assert.throws(() => snapshot({}, done.replace(anchor, other)), /журнал/);
-  assert.throws(() => snapshot({}, done.replace('worklog.md', 'other.md')), /журнал/);
+test('accepted cards carry their own result, checks and documentation decision', () => {
+  const card = snapshot({}, done).items.get(id);
+  assert.equal(card.state, 'done');
+  assert.deepEqual(card.evidence, { result, checks, docs });
+  assert.equal(snapshot({}, done.replace(docs, unchanged)).items.get(id).evidence.docs, unchanged);
   assert.throws(() => snapshot({ [id]: { state: 'ready' } }, done), /статус/);
+});
+
+test('each acceptance paragraph must occur once, outside code and on the same card', () => {
+  const sibling = done.replace(id, 'AI.2');
+  assert.throws(() => snapshot({}, checked + '\n\n' + paragraphs.join('\n')), /1\.4b/);
+  for (const paragraph of paragraphs) {
+    const missing = done.replace(paragraph, '');
+    for (const text of [
+      missing,
+      done.replace(paragraph, paragraph.split(' ')[0]),
+      done + '\n\n' + paragraph,
+      done.replace(paragraph, '```md\n' + paragraph + '\n```'),
+      missing + '\n\n' + sibling,
+      missing + '\n\n**Выход 1.** Демо.\n\n' + paragraph,
+    ]) {
+      assert.throws(() => snapshot({}, text), /1\.4b|Документация/);
+    }
+  }
+  assert.throws(() => snapshot({}, done.replace(docs, 'Без изменений.')), /1\.4b|Документация/);
 });
 
 test('status data must describe an existing open task and a complete assignment', () => {
@@ -108,8 +127,7 @@ test('assignment requires a working branch, an owner, a scope and a next step', 
 test('active and review assignments protect both the owner and the branch', () => {
   for (const state of ['active', 'review']) {
     const board = snapshot({ [id]: { ...assignment, state } });
-    const args =
-      state === 'active' ? ['review', id, owner, scope, next] : ['finish', id, owner, anchor];
+    const args = state === 'active' ? ['review', id, owner, scope, next] : finish;
     assert.throws(() => change(board, args.with(2, 'bob'), branch, base), /eva.*feat\/chat/);
     assert.throws(() => change(board, args, 'fix/chat', base), /eva.*feat\/chat/);
     assert.deepEqual(board.statuses[id], { ...assignment, state });
@@ -121,7 +139,7 @@ test('tasks cannot skip readiness or review, or restart after acceptance', () =>
   const start = ['start', id, owner, scope, next];
   const active = snapshot({ [id]: assignment });
   assert.throws(() => change(snapshot(), start, branch, base), /статус/);
-  assert.throws(() => change(active, ['finish', id, owner, anchor], branch, base), /статус/);
+  assert.throws(() => change(active, finish, branch, base), /статус/);
   assert.throws(() => change(snapshot({}, done), start, branch, base), /статус/);
   assert.throws(() => change(snapshot(), ['ready', 'AI.7', owner], branch, base), /ID/);
 });
@@ -137,26 +155,63 @@ test('blocked tasks need release before reassignment and ready clears stale meta
   assert.deepEqual(paused.statuses[id], { state: 'ready' });
 });
 
-test('finish refuses missing, unrelated and template worklog sections', () => {
+test('invalid completion fields leave the card and its assignment intact', () => {
   const board = snapshot({ [id]: { ...assignment, state: 'review' } });
-  for (const invalid of ['', 'missing', 'журнал-разработки', 'новая-запись', 'смежная-задача']) {
-    assert.throws(() => change(board, ['finish', id, owner, invalid], branch, base), /журнал/);
+  const before = structuredClone(board);
+  const invalidFields = [
+    '',
+    ' ',
+    'a\nb',
+    'a\rb',
+    'a\tb',
+    'a\0b',
+    'a\u007fb',
+    'a\u2028b',
+    'a\u2029b',
+  ];
+  for (const index of [3, 4, 5]) {
+    const prefix = index === 5 ? 'Без изменений. ' : '';
+    for (const invalid of [...invalidFields, 'a'.repeat(241 - prefix.length)]) {
+      const value = invalid.trim() ? prefix + invalid : invalid;
+      assert.throws(
+        () => change(board, finish.with(index, value), branch, base),
+        /1\.4b|Документация/,
+      );
+    }
+    assert.throws(() => change(board, finish.slice(0, index), branch, base), /1\.4b|Документация/);
   }
-  assert.equal(board.sources['plan.md'], open);
-  assert.equal(board.statuses[id].state, 'review');
+  assert.throws(
+    () => change(board, finish.with(5, 'Без изменений.'), branch, base),
+    /Документация/,
+  );
+  assert.throws(() => change(board, finish.with(3, '…'), branch, base), /1\.4b/);
+  assert.throws(() => change(board, [...finish, 'лишнее'], branch, base), /1\.4b/);
+  assert.deepEqual(board, before);
 });
 
-test('finish accepts the task ID in the body of the selected worklog entry', () => {
+test('finish treats Markdown as literal text and allows 240 characters', () => {
   const board = snapshot({ [id]: { ...assignment, state: 'review' } });
-  change(board, ['finish', id, owner, 'проверка'], branch, base);
-  assert.equal(board.sources['plan.md'], done.replace(anchor, 'проверка'));
+  const literal = '**Чат** [ответ](link.md) <b>текст</b> `код`';
+  const limit = 'а'.repeat(240);
+  change(board, ['finish', id, owner, literal, limit, unchanged], branch, base);
+  const card = cards(board.sources, board.statuses).get(id);
+  assert.deepEqual(card.evidence, { result: literal, checks: limit, docs: unchanged });
+});
+
+test('acceptance preserves URLs as literal text without auto-linking user input', () => {
+  const board = snapshot({ [id]: { ...assignment, state: 'review' } });
+  const result = 'https://attacker.invalid/a_b?x=1&z=2 www.attacker.invalid test@attacker.invalid';
+  const card = change(board, finish.with(3, result), branch, base);
+  assert.equal(card.evidence.result, result);
+  assert(!card.body[1].children.some((node) => node.type === 'link'));
 });
 
 test('completion preserves the initial base through review and updates only the accepted card', () => {
   const sibling = '### AI.2\n\n- [ ] **Поиск.**\n\n';
-  const board = snapshot({ 'AI.2': { state: 'ready' } }, sibling + open);
+  const tail = '\n\n**Приёмка.** Два ответа.\n\n### AI.3\n\n- [ ] **Вопросы.**\n';
+  const board = snapshot({ 'AI.2': { state: 'ready' } }, sibling + open + tail);
   function move(action, ...args) {
-    board.items = cards(board.sources, board.statuses, journal);
+    board.items = cards(board.sources, board.statuses);
     const head = board.items.get(id).state === 'ready' ? base : 'b'.repeat(40);
     return change(board, [action, id, owner, ...args], branch, head);
   }
@@ -165,91 +220,70 @@ test('completion preserves the initial base through review and updates only the 
   assert.equal(move('review', scope, next).state, 'review');
   assert.equal(move('start', scope, 'Исправить ответ').meta.base, base);
   assert.equal(move('review', scope, next).meta.base, base);
-  assert.equal(move('finish', anchor).state, 'done');
-  assert.equal(board.sources['plan.md'], sibling + done);
+  const completed = move('finish', result, checks, docs);
+  assert.equal(completed.state, 'done');
+  assert.deepEqual(completed.evidence, { result, checks, docs });
+  assert.equal(board.sources['plan.md'], sibling + done + tail);
   assert.deepEqual(board.statuses, { 'AI.2': { state: 'ready' } });
 });
 
-test('closure rejects an entry with no documentation decision', () => {
-  const board = snapshot({ [id]: { ...assignment, state: 'review' } });
-  board.journal = journalEntries('## Проверка\n\n1.4b принята.');
-  assert.throws(
-    () => change(board, ['finish', id, owner, 'проверка'], branch, base),
-    /Документация/,
-  );
-  assert.equal(board.sources['plan.md'], open);
-});
-
-test('a change needs a new review referencing an updated document or explaining no impact', () => {
-  const base = '## Старая запись\n\n**Документация.** Без изменений. Уточнили текст на кнопке.\n';
-  const after = base + '\n## Работа\n\n';
-  const files = ['backend/pension/models.py', 'docs/architecture.md'];
-  const note = '**Документация.** Исправили [описание](architecture.md#данные).';
-  checkReview(files, base, after + note);
-  checkReview(
-    ['frontend/src/App.tsx'],
-    base,
-    after + '**Документация.** Без изменений. Исправили опечатку.',
-  );
-  checkReview(['docs/worklog.md'], base, base);
-  for (const text of [
-    after,
-    after + '**Документация.** Без изменений.',
-    after + note.replace('architecture', 'api'),
-    after + '```md\n' + note + '\n```',
-    base + '\n## Новая запись\n\n' + note,
-    base + '\n## Новая запись\n\n## Новая запись\n\n' + note,
-    base.replace('Старая запись', 'Архив'),
+test('a change needs a separate documentation line listing changed files or explaining no impact', () => {
+  const files = ['backend/pension/models.py', 'docs/architecture.md', 'README.md'];
+  const decision = 'Документация: docs/architecture.md, README.md';
+  checkReview(files, 'fix(models): validate fields\n\n' + decision + '\n');
+  checkReview(['frontend/src/App.tsx'], 'Документация: ' + unchanged);
+  checkReview(files, 'Документация: README.md');
+  checkReview(files, 'Пояснение\0' + decision + '\0Документация: docs/typo.md');
+  assert.throws(() => checkReview(files, 'Документация: docs/typo.md\0' + decision), /typo/);
+  for (const message of [
+    '',
+    'См. ' + decision,
+    'Документация: Без изменений.',
+    'Документация: docs/architecture.md, docs/api.md',
+    'Документация: docs/api.md, README.md',
+    'Документация: https://attacker.invalid/README.md',
+    decision + '\n\nДокументация: docs/api.md',
   ]) {
-    assert.throws(() => checkReview(files, base, text), /Документация/);
+    assert.throws(() => checkReview(files, message), /Документация/);
   }
-  assert.throws(
-    () => checkReview(['infra/nginx.conf'], base, base.replace('кнопке.', 'кнопке.\n\nПрочее.')),
-    /Документация/,
-  );
 });
 
-test('configuration and launch scripts require a review too', () => {
+test('code, contracts, configuration and launch scripts require a review', () => {
   for (const path of [
+    'backend/pension/models.py',
+    'frontend/src/App.tsx',
     'frontend/vite.config.ts',
     'frontend/package.json',
     'backend/pyproject.toml',
+    'infra/nginx.conf',
+    'scripts/delivery-plan/plan.mjs',
+    'contracts/openapi.json',
+    'docs/product/plan/openapi-service.yaml',
+    'Makefile',
+    'compose.yaml',
+    '.dockerignore',
     '.env.example',
     '.githooks/pre-commit',
     '.github/workflows/ci.yml',
   ]) {
-    assert.throws(() => checkReview([path], '', ''), /Документация/);
+    assert.throws(() => checkReview([path], ''), /Документация/, path);
   }
 });
 
-test('review accepts a repeated reason for another fix, punctuation and nested local links', () => {
-  const base = '## Старая кнопка\n\n**Документация.** Без изменений. Исправлена опечатка.\n';
-  const after = base + '\n## Другая кнопка\n\n';
-  const paths = ['frontend/src/Buttons.tsx', 'docs/architecture.md'];
-  for (const text of [
-    'Без изменений. «Моя пенсия» работает по-прежнему.',
-    'Без изменений. 1.4c меняет только отступ.',
-    'Без изменений. Исправлена опечатка.',
-    'Исправили **[пояснение](architecture.md)**.',
-  ]) {
-    checkReview(paths, base, after + '**Документация.** ' + text);
+test('a commit or another card cannot substitute for a missing decision on an accepted card', () => {
+  const paths = ['docs/product/plan/tasks.md', 'docs/api.md', 'docs/architecture.md'];
+  const accepted = new Map([
+    ['AI.2', unchanged],
+    [id, docs],
+  ]);
+  checkReview(paths, '', accepted);
+  for (const invalid of ['', 'Без изменений.', 'docs/api.md, README.md']) {
+    accepted.set(id, invalid);
+    assert.throws(
+      () => checkReview(paths, 'Документация: docs/api.md', accepted),
+      /1\.4b|Документация/,
+    );
   }
-  assert.equal(
-    journalEntries('## Запись\n\n**Документация.** [Ссылка](https://attacker.invalid/page.md)').get(
-      'запись',
-    ).reviews.length,
-    0,
-  );
-});
-
-test('manual acceptance needs a review in the linked journal section', () => {
-  const paths = ['docs/product/plan/first-release.md'];
-  const accepted = new Map([['1.4b', 'чат']]);
-  const decision = '**Документация.** Обновили [вопросы](product/plan/first-release.md).';
-  const entry = '## Чат\n\n1.4b\n\n';
-  assert.throws(() => checkReview(paths, '', entry + '## Другое\n\n' + decision, accepted), /1.4b/);
-  checkReview(paths, '', entry + decision, accepted);
-  assert.equal(snapshot({}, done).items.get(id).evidence, anchor);
 });
 
 test('each stage links to a real section of the vision', () => {
@@ -270,7 +304,7 @@ test('each stage links to a real section of the vision', () => {
 test('a task can point to a more specific product goal within a mapped stage', () => {
   const vision = markdown('# Образ\n\n## Деньги\n\n## План');
   const stages = new Map([['1', 'деньги']]);
-  const task = (extra) => cards({ plan: open + extra }, {}, journal).get(id);
+  const task = (extra) => cards({ plan: open + extra }, {}).get(id);
   const link = ' [Выбор](../vision.md#план)';
   assert.equal(taskGoal(task(''), stages, vision), 'деньги');
   assert.equal(taskGoal(task(link), stages, vision), 'план');

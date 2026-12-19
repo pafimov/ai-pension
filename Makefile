@@ -40,7 +40,7 @@ ifdef BASE_SHA
 	node scripts/delivery-plan/review.mjs "$$BASE_SHA"
 	$(UV) run --directory backend --frozen python ../scripts/check_api_compat.py "$$BASE_SHA"
 else
-	@echo "BASE_SHA не задан. Сравнение API, миграций и записи о документации с базой PR пропущено."
+	@echo "BASE_SHA не задан. Пропущены сравнение API и миграций с базой PR и проверка решений о документации."
 endif
 swagger:
 	node scripts/build_swagger.mjs

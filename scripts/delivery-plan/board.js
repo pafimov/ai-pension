@@ -36,7 +36,7 @@ const actions = {
   start: 'Взять в работу',
   review: 'Передать на проверку',
   block: 'Заблокировать',
-  finish: 'Принять по журналу',
+  finish: 'Принять задачу',
 };
 const moves = JSON.parse('@@MOVES@@');
 let stage = '',
@@ -166,6 +166,7 @@ filter();
 const topics = [
   [
     'Приложение',
+    ['capabilities', 'Что работает сейчас'],
     ['now', 'Устройство приложения'],
     ['now--механизмы-приложения', 'Механизмы'],
     ['now--база-данных-postgresql', 'База данных'],
@@ -241,6 +242,7 @@ function openTask(record) {
   $('#description').replaceChildren(record.querySelector('template').content.cloneNode(true));
   $('#feedback').textContent = '';
   $('#update').hidden = true;
+  $('#update').reset();
   $('#edit').hidden = state === 'done';
   $('#owner').value = owner;
   $('#scope').value = scope;
@@ -273,12 +275,11 @@ $('#copy').onclick = async () => {
 };
 function formFields() {
   const action = $('#action').value;
-  const simple = ['ready', 'finish'].includes(action);
-  $('#scope-label').hidden = $('#scope').disabled = action === 'ready';
-  $('#next-label').hidden = $('#next').disabled = simple;
-  $('#scope-label span').textContent =
-    action === 'finish' ? 'Якорь записи в журнале без #' : 'Область работы';
-  $('#scope').value = action === 'finish' ? '' : task.dataset.scope;
+  const assignment = $('#assignment-fields');
+  const acceptance = $('#acceptance-fields');
+  assignment.hidden = assignment.disabled = action === 'ready' || action === 'finish';
+  acceptance.hidden = acceptance.disabled = action !== 'finish';
+  $('#feedback').textContent = '';
 }
 $('#action').onchange = formFields;
 $('#edit').onclick = () => {
@@ -294,13 +295,16 @@ $('#edit').onclick = () => {
 $('#update').onsubmit = async (e) => {
   e.preventDefault();
   const { key, version } = document.body.dataset;
-  const args = [
-    $('#action').value,
-    task.dataset.id,
-    $('#owner').value,
-    $('#scope').value,
-    $('#next').value,
-  ];
+  const action = $('#action').value;
+  const details =
+    action === 'finish'
+      ? ['#outcome', '#verification', '#documentation'].map((id) =>
+          $(id)
+            .value.trim()
+            .replace(/[\r\n]+/g, ' '),
+        )
+      : [$('#scope').value, $('#next').value];
+  const args = [action, task.dataset.id, $('#owner').value, ...details];
   const button = $('#update button');
   button.disabled = true;
   try {

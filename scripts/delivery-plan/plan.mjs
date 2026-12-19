@@ -10,7 +10,7 @@ export const read = (file) => readFileSync(posix.join(root, file), 'utf8');
 export const git = (...args) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trimEnd();
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
-export const inputs = ['docs/product/plan/first-release.md', 'docs/product/plan/expansion.md'];
+export const taskFile = 'docs/product/plan/tasks.md';
 export const statusFile = 'docs/product/plan/status.json';
 export const htmlFile = 'artifacts/delivery-plan/index.html';
 export const parser = createRequire(new URL('../../frontend/package.json', import.meta.url))(
@@ -78,17 +78,42 @@ export function checkLinks() {
   console.log('Проверено внутренних ссылок:', count);
 }
 
-export function hasEvidence(journal, anchor, id) {
-  return (
-    anchor !== 'новая-запись' &&
-    journal
-      .get(anchor)
-      ?.text.split(/[^\p{L}\d.]+/u)
-      .some((word) => word.replace(/\.$/, '') === id)
-  );
+export function documentation(value) {
+  const paths = value.split(',').map((path) => path.trim());
+  if (/^Без изменений\.\s+.*[\p{L}\d]/u.test(value)) return [];
+  if (
+    !paths.every(
+      (path) =>
+        /^(?:\.?[\w-][\w.-]*\/)*[\w-][\w.-]*\.md$/.test(path) && !path.startsWith('architecture/'),
+    )
+  )
+    throw new Error(
+      'Документация. Укажите рабочие .md от корня через запятую или «Без изменений. Причина»',
+    );
+  return paths;
 }
 
-export function cards(sources, statuses, journal) {
+function acceptance(id, body) {
+  function field(label) {
+    const matches = body.filter(
+      (n) =>
+        n.type === 'paragraph' && n.children[0]?.type === 'strong' && raw(n.children[0]) === label,
+    );
+    const value = matches.length === 1 && raw(matches[0]).slice(label.length).trim();
+    if (!value || !/[\p{L}\d]/u.test(value))
+      throw new Error(id + ' · нужен один заполненный абзац «' + label + '»');
+    return value;
+  }
+  const proof = {
+    result: field('Итог.'),
+    checks: field('Проверка.'),
+    docs: field('Документация.'),
+  };
+  documentation(proof.docs);
+  return proof;
+}
+
+export function cards(sources, statuses) {
   const result = new Map();
   for (const [file, text] of Object.entries(sources)) {
     const { nodes } = markdown(text);
@@ -107,18 +132,6 @@ export function cards(sources, statuses, journal) {
         title = para.children[0];
       if (title?.type !== 'strong') throw new Error(id + ' · отсутствует название');
       const state = task.checked ? 'done' : (statuses[id]?.state ?? 'plan');
-      let evidence;
-      if (task.checked) {
-        const resultLink = para.children.find(
-          (c) =>
-            c.type === 'link' &&
-            c.url.startsWith('../../worklog.md#') &&
-            hasEvidence(journal, decodeURIComponent(c.url.split('#')[1]), id),
-        );
-        if (!resultLink)
-          throw new Error(id + ' · у принятой задачи нужна ссылка на запись в журнале');
-        evidence = decodeURIComponent(resultLink.url.split('#')[1]);
-      }
       const body = [{ ...para, children: para.children.slice(1) }, ...task.children.slice(1)];
       for (
         let j = i + 2;
@@ -132,7 +145,8 @@ export function cards(sources, statuses, journal) {
         title: raw(title).replace(/\.$/, ''),
         body,
         state,
-        evidence,
+        evidence: task.checked ? acceptance(id, body.slice(1)) : undefined,
+        endLine: task.position.end.line,
         line: task.position.start.line - 1,
         meta: statuses[id] ?? {},
       });
@@ -160,45 +174,17 @@ export function cards(sources, statuses, journal) {
   return result;
 }
 
-export function journalEntries(text) {
-  const entries = new Map();
-  let section;
-  for (const n of markdown(text).nodes) {
-    if (n.type === 'heading' && n.depth <= 2) {
-      section = n.depth === 2 && slug(raw(n)) !== 'новая-запись' ? n.anchor : null;
-    }
-    if (!section) continue;
-    const entry = entries.get(section) ?? { text: '', reviews: [] };
-    entry.text += raw(n) + '\n';
-    if (
-      n.type === 'paragraph' &&
-      n.children[0]?.type === 'strong' &&
-      raw(n.children[0]) === 'Документация.'
-    ) {
-      const note = raw(n).slice('Документация.'.length).trim();
-      const links = [];
-      function collect(node) {
-        if (node.type === 'link' && !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(node.url)) {
-          const path = posix.join('docs', decodeURI(node.url.split('#')[0]));
-          if (path.endsWith('.md') && path !== 'docs/worklog.md' && !path.startsWith('../'))
-            links.push(path);
-        }
-        node.children?.forEach(collect);
-      }
-      collect(n);
-      const unchanged = /^Без изменений\.\s+.*[\p{L}\d]/u.test(note);
-      if (links.length || unchanged) entry.reviews.push({ note, links, unchanged });
-    }
-    entries.set(section, entry);
-  }
-  return entries;
-}
-
 export function load() {
-  const sources = Object.fromEntries(inputs.map((f) => [f, read(f)]));
+  const sources = { [taskFile]: read(taskFile) };
   const statuses = JSON.parse(read(statusFile));
-  const journal = journalEntries(read('docs/worklog.md'));
-  return { sources, statuses, journal, items: cards(sources, statuses, journal) };
+  const items = cards(sources, statuses);
+  for (const { id, evidence } of items.values()) {
+    if (!evidence) continue;
+    for (const path of documentation(evidence.docs)) {
+      if (!existsSync(posix.join(root, path))) throw new Error(id + ' · нет документа ' + path);
+    }
+  }
+  return { sources, statuses, items };
 }
 
 function visionAnchor(links, path, vision, context) {

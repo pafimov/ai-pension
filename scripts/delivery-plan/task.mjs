@@ -2,11 +2,11 @@ import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
-import { join, resolve, sep, extname } from 'node:path';
+import { join, resolve, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   atomic,
-  hasEvidence,
+  documentation,
   cards,
   digest,
   git,
@@ -26,8 +26,22 @@ export const moves = {
   done: [],
 };
 
-export function change(snapshot, [action, id, owner, scope, next], branch, base) {
-  const { items, sources, statuses, journal } = snapshot;
+function validField(text) {
+  return (
+    typeof text === 'string' &&
+    text.trim() &&
+    text.length <= 240 &&
+    !/[\u0000-\u001f\u007f\u2028\u2029]/u.test(text)
+  );
+}
+
+function literal(text) {
+  return text.trim().replace(/[\\*\[\]_`<>~&:@]|(?<=\bwww)\./gi, '\\$&');
+}
+
+export function change(snapshot, args, branch, base) {
+  const [action, id, owner, scope, next, docs] = args;
+  const { items, sources, statuses } = snapshot;
   const item = items.get(id);
   if (!item || !moves[item.state].includes(action))
     throw new Error('Проверьте ID и текущий статус задачи');
@@ -41,32 +55,35 @@ export function change(snapshot, [action, id, owner, scope, next], branch, base)
   )
     throw new Error('Задачу ведёт ' + item.meta.owner + ' в ' + item.meta.branch);
   if (action === 'finish') {
-    if (
-      !scope ||
-      !journal.has(scope) ||
-      !/^[\p{L}\p{N}_-]+$/u.test(scope) ||
-      ['новая-запись', 'журнал-разработки'].includes(scope)
-    )
-      throw new Error('Нужен якорь записи в журнале');
-    if (!hasEvidence(journal, scope, id)) throw new Error('В записи журнала укажите ID ' + id);
-    if (!journal.get(scope).reviews.length)
+    if (args.length !== 6 || ![scope, next, docs].every(validField))
       throw new Error(
-        'В записи журнала нужен абзац «Документация.» со ссылкой или причиной. См. docs/code-review.md',
+        id + ' · нужны итог, проверка и решение о документации до 240 символов каждое',
       );
+    documentation(docs.trim());
     const lines = sources[item.file].split('\n');
     if (!lines[item.line].startsWith('- [ ] **')) throw new Error('Проверьте строку задачи');
-    lines[item.line] =
-      lines[item.line].replace('- [ ]', '- [x]') + ' [Результат](../../worklog.md#' + scope + ')';
-    sources[item.file] = lines.join('\n');
+    lines[item.line] = lines[item.line].replace('- [ ]', '- [x]');
+    lines.splice(
+      item.endLine,
+      0,
+      '',
+      '**Итог.** ' + literal(scope),
+      '',
+      '**Проверка.** ' + literal(next),
+      '',
+      '**Документация.** ' + literal(docs),
+    );
+    const updated = lines.join('\n');
+    const remaining = { ...statuses };
+    delete remaining[id];
+    const accepted = cards({ ...sources, [item.file]: updated }, remaining).get(id);
+    sources[item.file] = updated;
     delete statuses[id];
+    return accepted;
   } else if (action === 'ready') {
     statuses[id] = { state: 'ready' };
   } else {
-    if (
-      ![scope, next].every(
-        (s) => typeof s === 'string' && s.trim() && s.length <= 240 && !/[\u0000-\u001f]/u.test(s),
-      )
-    )
+    if (![scope, next].every(validField))
       throw new Error('Укажите область работы и следующий шаг или причину блокировки');
     statuses[id] = {
       state: { start: 'active', review: 'review', block: 'blocked' }[action],
@@ -77,7 +94,7 @@ export function change(snapshot, [action, id, owner, scope, next], branch, base)
       base: item.meta.branch === branch ? item.meta.base : base,
     };
   }
-  return cards(sources, statuses, journal).get(id);
+  return cards(sources, statuses).get(id);
 }
 
 function build() {
@@ -162,13 +179,27 @@ export function update(args, expected) {
   }
 }
 
+export function boardFiles(html, tracked) {
+  const links = new Set(
+    [...html.matchAll(/href="\.\.\/\.\.\/([^"#?]+)/g)].map((match) => match[1]),
+  );
+  return new Set(
+    tracked.filter((file) => {
+      const ext = extname(file);
+      if (ext === '.md') return true;
+      if (/^(docs|architecture|contracts)\//.test(file))
+        return ['.yaml', '.json', '.png'].includes(ext);
+      return (
+        links.has(file) &&
+        (file === 'compose.yaml' || ['.py', '.ts', '.tsx', '.conf'].includes(ext))
+      );
+    }),
+  );
+}
+
 function serve() {
   const nonce = randomBytes(24).toString('hex');
-  const publicDocs = new Set(
-    git('ls-files', '-z', '--', 'docs', 'architecture', '*.md', 'contracts')
-      .split('\0')
-      .filter((f) => ['.md', '.yaml', '.json', '.png'].includes(extname(f))),
-  );
+  const publicDocs = boardFiles(read(htmlFile), git('ls-files', '-z').split('\0'));
   const server = createServer(async (req, res) => {
     const host = '127.0.0.1:' + server.address().port;
 
@@ -201,7 +232,7 @@ function serve() {
         if (
           !version ||
           !Array.isArray(args) ||
-          args.length > 5 ||
+          (args[0] === 'finish' ? args.length !== 6 : args.length > 5) ||
           !args.every((a) => typeof a === 'string')
         )
           return end(400, 'Недопустимые поля');
@@ -229,7 +260,7 @@ function serve() {
         return end(200, read(file), 'text/html; charset=utf-8');
       if (
         publicDocs.has(file) &&
-        realpathSync(join(root, file)).startsWith(realpathSync(root) + sep)
+        realpathSync(join(root, file)) === resolve(realpathSync(root), file)
       )
         return end(
           200,
