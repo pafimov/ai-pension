@@ -179,6 +179,7 @@ test('opens a saved baseline estimate with its original figures and assumptions'
   await signIn(page);
   const forecast = page.getByRole('region', { name: 'Прогноз личной пенсии' });
   await expect(forecast.getByText('Обновите оценку', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Выбрать пенсию/ })).toHaveCount(0);
   const chat = page.getByRole('region', { name: 'Чат о вашем плане' });
   await chat.getByRole('button', { name: 'Хватает ли моего взноса?', exact: true }).press('Enter');
   await expect(chat.getByRole('log', { name: 'История разговора' })).toContainText(
@@ -187,6 +188,7 @@ test('opens a saved baseline estimate with its original figures and assumptions'
   await forecast.getByRole('button', { name: 'Открыть расчёт', exact: true }).click();
   const summary = page.locator('.result-hero');
   await expect(summary.getByText(/^8\s000\s₽$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Принять .* в месяц/ })).toHaveCount(0);
   await expect(
     summary.getByText(
       'В этой оценке взносы указаны в сегодняшних рублях и растут вместе с ценами.',
@@ -270,10 +272,30 @@ test('saves and replaces one plan, restores its exact estimate and fits the cabi
   );
   expect(calculations).toBe(1);
 
+  await page.getByRole('button', { name: 'Выбрать пенсию 7 832,33 ₽', exact: true }).click();
+  await expect(page).toHaveURL(/\/plan\/?$/);
+  await expect(
+    page.getByRole('heading', { name: 'Ваши накопления и взнос', level: 1 }),
+  ).toBeFocused();
+  await expect(page.getByLabel('Посильный взнос в месяц, ₽')).toHaveValue('8000.00');
+  const fitted = await calculateAndSave(page, 'Рассчитать план');
+  expect(fitted).toMatchObject({
+    id: first.id,
+    inputs: { ...first.inputs, monthly_income: '7832.33' },
+    estimate: {
+      projected_monthly_income: '7832.33',
+      projected_capital: first.estimate.projected_capital,
+      capital_shortfall: '0.00',
+    },
+    status: 'covered',
+  });
+  await page.getByRole('button', { name: 'Открыть мою пенсию', exact: true }).click();
+  await expect(forecast.getByText('По оценке цель покрывается', { exact: true })).toBeVisible();
+
   await page.getByRole('button', { name: 'Открыть расчёт', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Что будет с накоплениями' })).toBeVisible();
-  await expect(page.locator('.result-hero').getByText(/^7\s832,33\s₽$/)).toBeVisible();
-  expect(calculations).toBe(1);
+  await expect(page.locator('.result-hero-value')).toHaveText(/^7\s832,33\s₽$/);
+  expect(calculations).toBe(2);
   await page.getByRole('button', { name: 'Изменить взнос', exact: true }).click();
   const contribution = page.getByLabel('Посильный взнос в месяц, ₽');
   await expect(contribution).toBeFocused();
@@ -310,8 +332,47 @@ test('saves and replaces one plan, restores its exact estimate and fits the cabi
   }
   await page.getByRole('button', { name: 'Выйти', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Войти', exact: true })).toBeVisible();
-  expect(calculations).toBe(2);
+  expect(calculations).toBe(3);
   expect(errors).toEqual([]);
+});
+
+test('accepting the available pension from the result saves only the changed target', async ({
+  page,
+}) => {
+  await page.goto('/goals');
+  await signIn(page);
+  await expect(page.getByRole('button', { name: 'Выйти', exact: true })).toBeVisible();
+  await page.goto('/plan');
+  await fillPlan(page, '8000');
+  await page.getByLabel('Уже накоплено на пенсию, ₽').fill('1200');
+
+  const first = await calculateAndSave(page, 'Рассчитать план');
+  expect(first).toMatchObject({
+    inputs: { monthly_income: '10000.00', initial_capital: '1200.00' },
+    estimate: { projected_monthly_income: '7932.33', projected_capital: '95188.01' },
+    status: 'shortfall',
+  });
+  const fitted = await calculateAndSave(page, 'Принять 7 932,33 ₽ в месяц');
+  expect(fitted).toMatchObject({
+    id: first.id,
+    inputs: { ...first.inputs, monthly_income: '7932.33' },
+    estimate: {
+      as_of: first.estimate.as_of,
+      projected_monthly_income: '7932.33',
+      projected_capital: '95188.01',
+      monthly_income_shortfall: '0.00',
+      capital_shortfall: '0.00',
+    },
+    status: 'covered',
+  });
+  await expect(page.getByText(/По расчёту накоплений хватит/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Принять .* в месяц/ })).toHaveCount(0);
+  await page.goto('/goals');
+  const forecast = page.getByRole('region', { name: 'Прогноз личной пенсии' });
+  await expect(forecast.getByText('По оценке цель покрывается', { exact: true })).toBeVisible();
+  await expect(
+    forecast.getByRole('definition').filter({ hasText: /^7\s932,33\s₽ в месяц$/ }),
+  ).toBeVisible();
 });
 
 test('a guest saves on sign-in and retries the same update after connection and session failures', async ({

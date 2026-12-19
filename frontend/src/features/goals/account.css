@@ -61,8 +61,14 @@
 }
 
 .cabinet-forecast button,
-.cabinet-next button {
+.cabinet-actions {
   margin-top: 1rem;
+}
+
+.cabinet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
 }
 
 .cabinet-contribution {

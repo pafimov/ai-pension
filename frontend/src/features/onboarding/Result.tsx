@@ -9,12 +9,14 @@ export function Result({
   result,
   actions,
   onTryRequiredContribution,
+  onAcceptProjectedIncome,
   onGuide,
 }: {
   answers: Answers;
   result: OnboardingPreview;
   actions: ReactNode;
   onTryRequiredContribution: (() => void) | null;
+  onAcceptProjectedIncome: (() => void) | null;
   onGuide: () => void;
 }) {
   const required = result.required_monthly_contribution;
@@ -106,10 +108,19 @@ export function Result({
             </strong>{' '}
             {adjustment}
           </p>
-          {onTryRequiredContribution && required !== null && (
-            <button type="button" className="action" onClick={onTryRequiredContribution}>
-              Проверить со взносом {formatMoney(required)}
-            </button>
+          {(onTryRequiredContribution || onAcceptProjectedIncome) && (
+            <div className="result-options">
+              {onTryRequiredContribution && required !== null && (
+                <button type="button" className="action" onClick={onTryRequiredContribution}>
+                  Проверить со взносом {formatMoney(required)}
+                </button>
+              )}
+              {onAcceptProjectedIncome && (
+                <button type="button" className="secondary" onClick={onAcceptProjectedIncome}>
+                  Принять {formatMoney(result.projected_monthly_income)} в месяц
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

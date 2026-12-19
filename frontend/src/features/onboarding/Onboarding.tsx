@@ -130,7 +130,7 @@ export function Onboarding({
       if (input) input.focus();
       else titleRef.current?.focus({ preventScroll: true });
     }
-  }, [active, step]);
+  }, [active, result, step]);
 
   useEffect(() => {
     if (!active || !error) return;
@@ -228,23 +228,23 @@ export function Onboarding({
     }
   }
 
-  async function calculate() {
+  async function calculate(candidate: Answers, acceptProjectedIncome = false) {
     if (running.current) return;
-    const goalError = validateGoal(answers);
+    const goalError = validateGoal(candidate);
     if (goalError) {
       setStep('goal');
       setError(goalError);
       return;
     }
-    const savingsError = validateAmounts(answers, ['savings', 'contribution']);
+    const savingsError = validateAmounts(candidate, ['savings', 'contribution']);
     if (savingsError) {
       setStep('savings');
       setError(savingsError);
       return;
     }
-    const useBudget = budgetOpen && Boolean(answers.income.trim() || answers.expenses.trim());
+    const useBudget = budgetOpen && Boolean(candidate.income.trim() || candidate.expenses.trim());
     if (useBudget) {
-      const budgetError = validateAmounts(answers, ['income', 'expenses']);
+      const budgetError = validateAmounts(candidate, ['income', 'expenses']);
       if (budgetError) {
         setStep('savings');
         setError(budgetError);
@@ -252,9 +252,9 @@ export function Onboarding({
       }
     }
 
-    const months = durationMonths(answers);
+    const months = durationMonths(candidate);
     if (months === null) return;
-    const normalized = normalizedAmounts(answers);
+    const normalized = normalizedAmounts(candidate);
     running.current = true;
     setBusy('preview');
     setError(null);
@@ -292,6 +292,13 @@ export function Onboarding({
           ? { ...input, take_home_income: normalized.income, monthly_expenses: normalized.expenses }
           : { ...input, contribution_mode: 'direct' },
       );
+      if (acceptProjectedIncome && preview.capital_shortfall !== '0.00') {
+        setError({
+          field: null,
+          text: 'Оценка изменилась. Сверьте параметры плана и пересчитайте его.',
+        });
+        return;
+      }
       const account = session ?? (await api.session().catch(() => null));
       setAnswers(normalized);
       setResult(preview);
@@ -320,7 +327,7 @@ export function Onboarding({
       else go('savings');
       return;
     }
-    await calculate();
+    await calculate(answers);
   }
 
   function closeSave() {
@@ -333,7 +340,14 @@ export function Onboarding({
   const payoutMonths = durationMonths(answers);
   const saveInput =
     result && payoutMonths !== null ? savePayload(answers, payoutMonths, result) : null;
-  const saveBlocked = saveState.kind === 'login' || saveState.kind === 'saving';
+  const saveBlocked = saveState.kind === 'login' || saveState.kind === 'saving' || busy !== null;
+  const recalculating = busy === 'preview' && saveState.kind !== 'saving';
+  const requestError =
+    error?.field === null ? (
+      <p className="feedback" role="alert" ref={requestErrorRef} tabIndex={-1}>
+        {error.text}
+      </p>
+    ) : null;
 
   function requestSave() {
     if (!saveInput) return;
@@ -358,6 +372,14 @@ export function Onboarding({
   }
 
   const hasShortfall = result !== null && result.capital_shortfall !== '0.00';
+  const outdatedSavedEstimate =
+    seed?.kind === 'saved' && seed.plan.estimate === result && seed.plan.status === 'update_needed';
+  const projectedIncome = decimalAmount(result?.projected_monthly_income ?? '');
+  const canAcceptIncome =
+    hasShortfall &&
+    !outdatedSavedEstimate &&
+    projectedIncome !== null &&
+    projectedIncome !== '0.00';
   const startsNow = result !== null && result.months_to_payout === 0;
   const requiredContribution = result?.required_monthly_contribution ?? null;
   const canTryRequiredContribution =
@@ -428,8 +450,10 @@ export function Onboarding({
       </header>
       {step === 'result' && result && payoutMonths !== null ? (
         <>
+          {requestError}
+          {recalculating && <p role="status">Пересчитываем план</p>}
           <SaveGoalPanel
-            state={saveState}
+            state={recalculating ? { kind: 'idle' } : saveState}
             onLogin={signInForSave}
             onAccount={onAccount}
             onClose={closeSave}
@@ -442,6 +466,13 @@ export function Onboarding({
             answers={answers}
             result={result}
             onGuide={onGuide}
+            onAcceptProjectedIncome={
+              canAcceptIncome && !saveBlocked
+                ? () => {
+                    void calculate({ ...answers, target: projectedIncome }, true);
+                  }
+                : null
+            }
             onTryRequiredContribution={
               canTryRequiredContribution && !saveBlocked
                 ? () => {
@@ -495,11 +526,7 @@ export function Onboarding({
                   locked={busy !== null}
                 />
               )}
-              {error?.field === null && (
-                <p className="feedback" role="alert" ref={requestErrorRef} tabIndex={-1}>
-                  {error.text}
-                </p>
-              )}
+              {requestError}
               <div className="journey-actions">
                 <button type="submit" className="action" disabled={busy !== null}>
                   {busy

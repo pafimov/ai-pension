@@ -423,7 +423,14 @@ for (const { name, viewport, isMobile } of viewports) {
         });
         await expect(changeSavings).toHaveClass('action');
         await changeSavings.click();
-        await expect(page.getByLabel('Уже накоплено на пенсию, ₽', { exact: true })).toBeFocused();
+        const savings = page.getByLabel('Уже накоплено на пенсию, ₽', { exact: true });
+        await expect(savings).toBeFocused();
+        await savings.fill('0');
+        const zero = await calculatePlan(page, 'Пересчитать план');
+        expect(zero.ok()).toBe(true);
+        expect(await zero.json()).toMatchObject({ projected_monthly_income: '0.00' });
+        await expect(page.locator('.result-hero-value')).toHaveText(/^0\s₽$/);
+        await expect(page.getByRole('button', { name: /Принять .* в месяц/ })).toHaveCount(0);
       });
     } else {
       test('optional budget recalculates the safe contribution and recovers after service failure', async ({
@@ -484,6 +491,32 @@ for (const { name, viewport, isMobile } of viewports) {
         });
         await expect(page.getByRole('button', { name: /Проверить со взносом/ })).toHaveCount(0);
 
+        let saves = 0;
+        page.on('request', (request) => {
+          if (request.url().endsWith('/api/v1/goal') && request.method() === 'PUT') saves++;
+        });
+        const fitted = await calculatePlan(page, 'Принять 3 916,16 ₽ в месяц');
+        expect(fitted.ok()).toBe(true);
+        expect(fitted.request().postDataJSON()).toMatchObject({
+          monthly_income: '3916.16',
+          payout_start: `${monthAfterYears(1)}-01`,
+          payout_months: 12,
+          initial_capital: '0.00',
+          monthly_contribution: '4000.00',
+          take_home_income: '44000.00',
+          monthly_expenses: '40000.00',
+        });
+        expect(await fitted.json()).toMatchObject({
+          monthly_budget: '4000.00',
+          projected_capital: '46994.00',
+          projected_monthly_income: '3916.16',
+          capital_shortfall: '0.00',
+        });
+        await expect(page.getByText(/По расчёту накоплений хватит/)).toBeVisible();
+        await expect(
+          page.getByRole('button', { name: 'Сохранить план', exact: true }),
+        ).toBeVisible();
+        expect(saves).toBe(0);
         expect(errors).toEqual([]);
       });
     }

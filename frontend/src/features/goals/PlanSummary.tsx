@@ -22,6 +22,9 @@ export function PlanSummary({
   const contribution = formatMoney(inputs.monthly_contribution);
   const payout = formatMoney(estimate.projected_monthly_income);
   const required = estimate.required_monthly_contribution;
+  const projectedIncome = decimalAmount(estimate.projected_monthly_income);
+  const canAcceptIncome =
+    plan.status === 'shortfall' && projectedIncome !== null && projectedIncome !== '0.00';
   const canTryContribution =
     plan.next_step === 'check_required_contribution' &&
     required !== null &&
@@ -126,15 +129,32 @@ export function PlanSummary({
         </p>
         <p className="muted">Нет данных о пополнениях.</p>
         <p className="cabinet-reason">{nextStep}</p>
-        <button
-          type="button"
-          className="action"
-          onClick={() => {
-            changePlan(canTryContribution ? required : undefined);
-          }}
-        >
-          {canTryContribution ? `Проверить взнос ${formatMoney(required)}` : 'Обновить план'}
-        </button>
+        <div className="cabinet-actions">
+          <button
+            type="button"
+            className="action"
+            onClick={() => {
+              changePlan(canTryContribution ? required : undefined);
+            }}
+          >
+            {canTryContribution ? `Проверить взнос ${formatMoney(required)}` : 'Обновить план'}
+          </button>
+          {canAcceptIncome && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                onPlan({
+                  kind: 'review',
+                  inputs: { ...inputs, monthly_income: projectedIncome },
+                  contribution: inputs.monthly_contribution,
+                });
+              }}
+            >
+              Выбрать пенсию {payout}
+            </button>
+          )}
+        </div>
       </section>
 
       <PlanChat
