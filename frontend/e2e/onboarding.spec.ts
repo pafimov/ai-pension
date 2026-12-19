@@ -169,6 +169,21 @@ for (const { name, viewport, isMobile } of viewports) {
         level: 1,
       });
       await expect(goalHeading).toBeFocused();
+      const progress = page.getByRole('progressbar', { name: 'Шаги до расчёта' });
+      await expect(progress).toBeVisible();
+      expect((await progress.boundingBox())?.width).toBe(
+        (await page.locator('.journey-form').boundingBox())?.width,
+      );
+      const back = page.getByRole('button', { name: 'Назад', exact: true });
+      expect(
+        await back.evaluate((button) => {
+          const row = button.parentElement?.getBoundingClientRect();
+          const bounds = button.getBoundingClientRect();
+          const rowMiddle = row ? row.left + row.width / 2 : bounds.right;
+          const hit = document.elementFromPoint(rowMiddle, bounds.top + bounds.height / 2);
+          return button.contains(hit);
+        }),
+      ).toBe(false);
       await expect(page.getByRole('complementary').getByText(inflationMethod)).toBeVisible();
       const next = page.getByRole('button', { name: 'Продолжить', exact: true });
       const target = page.getByLabel('Желаемая пенсия в месяц, ₽', { exact: true });
@@ -210,7 +225,7 @@ for (const { name, viewport, isMobile } of viewports) {
       await income.fill('100000');
       await page.getByLabel('Расходы в месяц, ₽', { exact: true }).fill('40000');
       await optionalBudget.click();
-      await page.getByRole('button', { name: 'Назад', exact: true }).click();
+      await back.click();
       await expect(goalHeading).toBeFocused();
       await expect(target).toHaveValue('120000');
       await next.click();
