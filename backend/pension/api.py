@@ -1,38 +1,39 @@
-from datetime import date
 from functools import wraps
 from typing import Annotated
 from urllib.parse import unquote
-from uuid import NAMESPACE_URL, UUID, uuid5
+from uuid import UUID
 
 from django.core.exceptions import RequestDataTooBig
-from django.db import transaction
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_protect
-from ninja import Header, NinjaAPI, Query, Status
+from ninja import Header, NinjaAPI, Status
 from ninja.decorators import decorate_view
 from ninja.errors import HttpError, ValidationError
 from ninja.security import django_auth
 
 from pension.api_docs import StaffSwagger, staff_only
-from pension.models import Goal
+from pension.goals import read_goal, save_goal
 from pension.onboarding import PreviewStartOutOfRange, build_preview
 from pension.schemas import (
-    Confirmation,
     Error,
-    GoalInput,
-    GoalOutput,
-    GoalPage,
+    GoalSaveConflict,
+    GoalSaveInput,
+    GoalState,
     OnboardingBudget,
     OnboardingBudgetInput,
     OnboardingPreview,
     OnboardingPreviewInput,
     RequestValidationError,
+    SavedPlan,
 )
 
 api = NinjaAPI(
     title="Personal Pension API",
     version="0.1.0",
+    description=(
+        "Предварительный расчёт личной пенсии и сохранённый план владельца. "
+        "Сессия и CSRF-cookie выдаются через `GET /api/auth/session`."
+    ),
     auth=django_auth,
     docs=StaffSwagger(
         settings={
@@ -46,124 +47,167 @@ api = NinjaAPI(
     docs_decorator=staff_only,
 )
 
-CONFIRMATION_REQUEST_ERRORS = {
+GOAL_REQUEST_ERRORS = {
     400: "Не удалось прочитать JSON запроса.",
-    401: "Войдите, чтобы подтвердить цель.",
+    401: "Войдите снова, чтобы открыть пенсионный план.",
     403: "Сессия устарела. Обновите страницу и повторите действие.",
-    404: "Цель не найдена.",
-    422: "Проверьте UUID цели и передайте только confirmed: true.",
 }
 
-ExpectedAccount = Annotated[str | None, Header(alias="X-Expected-Account", max_length=1800)]
+CSRF_PARAMETERS = {
+    "parameters": [
+        {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": True,
+            "description": "Значение актуальной cookie `csrftoken`.",
+            "schema": {"type": "string"},
+        },
+        {
+            "in": "cookie",
+            "name": "csrftoken",
+            "required": True,
+            "description": "Получите через `GET /api/auth/session`. При входе cookie обновляется.",
+            "schema": {"type": "string"},
+        },
+    ]
+}
+
+ExpectedAccount = Annotated[
+    str | None,
+    Header(
+        alias="X-Expected-Account",
+        max_length=1800,
+        description=(
+            "Имя пользователя, закодированное как компонент URL. При несовпадении "
+            "с действующей сессией сервер вернёт 401."
+        ),
+    ),
+]
+
+VALIDATION_RESPONSE = {"description": "Проверьте поля и ограничения из списка `detail`."}
+CSRF_RESPONSE = {"description": "CSRF отклонён. Получите актуальную cookie и повторите запрос."}
 
 
 def verify_expected_account(request, expected_account: str | None) -> None:
     if expected_account is not None and unquote(expected_account) != request.user.get_username():
-        raise HttpError(401, "Сессия изменилась. Войдите снова.")
+        raise HttpError(401, GOAL_REQUEST_ERRORS[401])
 
 
-def checked_payout_start(start: date) -> date:
-    if start < timezone.now().date().replace(day=1):
-        raise ValidationError(
-            [
-                {
-                    "loc": ["body", "payload", "payout_start"],
-                    "msg": "Выберите текущий или будущий месяц.",
-                    "type": "value_error",
-                }
-            ]
-        )
-    return start
-
-
-def format_confirmation_errors(view):
+def format_goal_errors(view):
     @wraps(view)
     def wrapped(request, **kwargs):
         try:
             response = view(request, **kwargs)
         except RequestDataTooBig:
-            return api.create_response(
-                request, {"message": CONFIRMATION_REQUEST_ERRORS[400]}, status=400
-            )
+            return api.create_response(request, {"message": GOAL_REQUEST_ERRORS[400]}, status=400)
 
-        message = CONFIRMATION_REQUEST_ERRORS.get(response.status_code)
+        message = GOAL_REQUEST_ERRORS.get(response.status_code)
         if message is not None:
             response.content = Error(message=message).model_dump_json()
+            response.headers["Content-Type"] = "application/json; charset=utf-8"
             response.headers.pop("Content-Length", None)
         return response
 
     return wrapped
 
 
-@api.get("goals", response=GoalPage, operation_id="listGoals")
-def list_goals(
-    request, offset: int = Query(0, ge=0, le=100_000), expected_account: ExpectedAccount = None
-):
-    verify_expected_account(request, expected_account)
-    rows = list(Goal.objects.filter(owner=request.user)[offset : offset + 51])
-    return {"items": rows[:50], "has_more": len(rows) > 50}
-
-
-@api.post(
-    "goals",
-    response={201: GoalOutput, 409: Error, 422: RequestValidationError},
-    operation_id="createGoal",
+@api.get(
+    "goal",
+    response={200: GoalState, 401: Error, 422: RequestValidationError},
+    operation_id="getGoal",
+    summary="Открыть свой пенсионный план",
+    openapi_extra={
+        "responses": {
+            200: {"description": "Текущее состояние пенсионного плана владельца."},
+            401: {"description": "Сессии нет или она принадлежит другой учётной записи."},
+            422: VALIDATION_RESPONSE,
+        }
+    },
 )
-def create_goal(
-    request,
-    payload: GoalInput,
-    idempotency_key: Annotated[UUID | None, Header(alias="Idempotency-Key")] = None,
-    expected_account: ExpectedAccount = None,
-):
+@decorate_view(format_goal_errors)
+def get_current_goal(request, expected_account: ExpectedAccount = None):
+    """Вызывайте при открытии кабинета. Сервер определяет владельца по cookie `sessionid`.
+
+    `plan` содержит сохранённую оценку с датой, графиком и ближайшим шагом.
+    Если оценки ещё нет, вернётся `plan: null`. В `legacy_inputs` могут быть прежние
+    параметры, которые владелец может выбрать и пересчитать.
+    """
     verify_expected_account(request, expected_account)
-    fields = payload.model_dump()
-    if idempotency_key is None:
-        checked_payout_start(payload.payout_start)
-        return Status(201, Goal.objects.create(owner=request.user, **fields))
-
-    goal_id = uuid5(NAMESPACE_URL, f"ai-pension/goals/{request.user.pk}/{idempotency_key}")
-    goal, created = Goal.objects.get_or_create(
-        id=goal_id,
-        owner=request.user,
-        defaults=fields | {"payout_start": lambda: checked_payout_start(payload.payout_start)},
-    )
-    if not created and any(getattr(goal, name) != value for name, value in fields.items()):
-        return Status(409, {"message": "Для изменённых параметров нужен новый запрос сохранения."})
-    return Status(201, goal)
+    return read_goal(request.user)
 
 
-@api.post(
-    "goals/{goal_id}/confirm",
+@api.put(
+    "goal",
     response={
-        200: GoalOutput,
+        200: SavedPlan,
         400: Error,
         401: Error,
         403: Error,
-        404: Error,
-        409: Error,
-        422: Error,
+        409: GoalSaveConflict,
+        422: RequestValidationError,
     },
-    operation_id="confirmGoal",
+    operation_id="saveGoal",
+    summary="Сохранить или обновить свой пенсионный план",
     openapi_extra={
-        "parameters": [
-            {"in": "header", "name": "X-CSRFToken", "required": True, "schema": {"type": "string"}},
-            {"in": "cookie", "name": "csrftoken", "required": True, "schema": {"type": "string"}},
-        ]
+        **CSRF_PARAMETERS,
+        "responses": {
+            200: {"description": "Сохранённая версия и постоянный ID цели."},
+            400: {"description": "Сервер не смог прочитать JSON запроса."},
+            401: {"description": "Сессии нет или она принадлежит другой учётной записи."},
+            403: CSRF_RESPONSE,
+            409: {
+                "description": (
+                    "`stale_estimate` требует нового расчёта. "
+                    "`idempotency_conflict` означает, что этим ключом сохранили другие параметры."
+                )
+            },
+            422: VALIDATION_RESPONSE,
+        },
     },
 )
-@decorate_view(format_confirmation_errors)
-@transaction.atomic
-def confirm_goal(
-    request, goal_id: UUID, payload: Confirmation, expected_account: ExpectedAccount = None
+@decorate_view(format_goal_errors)
+def put_current_goal(
+    request,
+    payload: GoalSaveInput,
+    idempotency_key: Annotated[
+        UUID,
+        Header(
+            alias="Idempotency-Key",
+            description=(
+                "UUID попытки сохранения. Для повтора с тем же телом используйте тот же ключ."
+            ),
+        ),
+    ],
+    expected_account: ExpectedAccount = None,
 ):
+    """После предварительного расчёта и входа передайте параметры плана, `as_of`
+    и `estimate_version` из ответа `POST /api/v1/onboarding/preview`.
+    Передавайте денежные суммы десятичными строками в сегодняшних рублях.
+
+    Сервер пересчитает оценку, сохранит её вместе с графиком и сделает эту версию
+    активной. При первом сохранении появится цель. При следующих расчётах её ID
+    сохраняется. Повтор с тем же ключом и телом возвращает сохранённую версию.
+    """
     verify_expected_account(request, expected_account)
-    goal = get_object_or_404(Goal.objects.select_for_update(), id=goal_id, owner=request.user)
-    if goal.confirmed_at is None:
-        if goal.payout_start < timezone.now().date().replace(day=1):
-            return Status(409, {"message": "Дата цели устарела. Создайте новый черновик."})
-        goal.confirmed_at = timezone.now()
-        goal.save(update_fields=["confirmed_at"])
-    return goal
+    try:
+        result = save_goal(request.user, payload, idempotency_key)
+    except PreviewStartOutOfRange:
+        raise payout_start_validation_error() from None
+    if isinstance(result, GoalSaveConflict):
+        return Status(409, result)
+    return result
+
+
+def payout_start_validation_error() -> ValidationError:
+    return ValidationError(
+        [
+            {
+                "loc": ["body", "payload", "payout_start"],
+                "msg": "Выберите текущий месяц или месяц в пределах ближайших 100 лет.",
+                "type": "value_error",
+            }
+        ]
+    )
 
 
 @api.post(
@@ -171,9 +215,24 @@ def confirm_goal(
     auth=None,
     response={200: OnboardingBudget, 403: Error, 422: RequestValidationError},
     operation_id="onboardingBudget",
+    summary="Проверить свободный бюджет на взнос",
+    openapi_extra={
+        **CSRF_PARAMETERS,
+        "responses": {
+            200: {"description": "Сумма, которая остаётся в месяц после расходов."},
+            403: CSRF_RESPONSE,
+            422: VALIDATION_RESPONSE,
+        },
+    },
 )
 @decorate_view(csrf_protect)
 def onboarding_budget(request, payload: OnboardingBudgetInput):
+    """Используйте для необязательной подсказки при выборе взноса. Передайте доход
+    на руки и расходы за месяц десятичными строками в рублях. Вход не требуется.
+
+    В ответе `monthly_budget` содержит остаток. Если расходы равны доходу или больше,
+    вернётся `"0.00"`. Доход, расходы и результат используются только для этой подсказки.
+    """
     return {"monthly_budget": f"{payload.monthly_budget:.2f}"}
 
 
@@ -182,19 +241,29 @@ def onboarding_budget(request, payload: OnboardingBudgetInput):
     auth=None,
     response={200: OnboardingPreview, 403: Error, 422: RequestValidationError},
     operation_id="onboardingPreview",
+    summary="Рассчитать предварительную пенсию",
+    openapi_extra={
+        **CSRF_PARAMETERS,
+        "responses": {
+            200: {"description": "Предварительный расчёт и контрольные даты графика."},
+            403: CSRF_RESPONSE,
+            422: VALIDATION_RESPONSE,
+        },
+    },
 )
 @decorate_view(csrf_protect)
 def onboarding_preview(request, payload: OnboardingPreviewInput):
+    """После сверки анкеты передайте желаемую выплату, первый месяц и срок выплат,
+    накопления, взнос и `confirmed: true`. Для прямого взноса укажите
+    `contribution_mode: "direct"`. Для проверки бюджета укажите доход и расходы.
+    Вход не требуется.
+
+    В ответе будут прогноз выплаты, требуемый взнос, дефицит и точки графика.
+    Дата `as_of` и версия `estimate_version` нужны для последующего сохранения.
+    Сам расчёт сохраняется отдельным запросом `PUT /api/v1/goal`.
+    """
     as_of = timezone.now().date().replace(day=1)
     try:
-        return build_preview(payload, as_of)
+        return build_preview(payload, as_of, monthly_budget=payload.monthly_budget)
     except PreviewStartOutOfRange:
-        raise ValidationError(
-            [
-                {
-                    "loc": ["body", "payload", "payout_start"],
-                    "msg": "Выберите текущий месяц или месяц в пределах ближайших 100 лет.",
-                    "type": "value_error",
-                }
-            ]
-        ) from None
+        raise payout_start_validation_error() from None

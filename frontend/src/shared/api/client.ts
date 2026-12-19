@@ -1,7 +1,8 @@
 import type { components } from './schema';
-export type Goal = components['schemas']['GoalOutput'];
-export type GoalInput = components['schemas']['GoalInput'];
-export type GoalPage = components['schemas']['GoalPage'];
+export type GoalSaveInput = components['schemas']['GoalSaveInput'];
+export type GoalState = components['schemas']['GoalState'];
+export type LegacyGoalInput = components['schemas']['LegacyGoalInput'];
+export type SavedPlan = components['schemas']['SavedPlan'];
 type OnboardingBudgetInput = components['schemas']['OnboardingBudgetInput'];
 type OnboardingBudget = components['schemas']['OnboardingBudget'];
 type OnboardingPreviewInput = components['schemas']['OnboardingPreviewInput'];
@@ -11,11 +12,13 @@ export interface Session {
 }
 export class ApiError extends Error {
   readonly status: number;
+  readonly code: string | null;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code: string | null = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
   }
 }
 function csrfToken(): string {
@@ -32,15 +35,17 @@ export async function request<T>(
   {
     idempotencyKey,
     expectedAccount,
+    method = body === undefined ? 'GET' : 'POST',
   }: {
     idempotencyKey?: string | undefined;
     expectedAccount?: string | undefined;
+    method?: 'GET' | 'POST' | 'PUT';
   } = {},
 ): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
-      method: body === undefined ? 'GET' : 'POST',
+      method,
       credentials: 'same-origin',
       cache: 'no-store',
       headers: {
@@ -55,18 +60,30 @@ export async function request<T>(
     throw new ApiError('Нет связи с сервисом. Проверьте подключение и повторите действие.', 0);
   }
   if (!response.ok) {
+    if (path === '/api/v1/goal' && response.status === 409) {
+      const conflict: unknown = await response.json().catch(() => null);
+      const code =
+        typeof conflict === 'object' &&
+        conflict !== null &&
+        'code' in conflict &&
+        typeof conflict.code === 'string'
+          ? conflict.code
+          : null;
+      throw new ApiError(
+        code === 'stale_estimate'
+          ? 'Условия оценки обновились. Рассчитайте план заново.'
+          : 'Не удалось сохранить план с этими параметрами. Рассчитайте его заново.',
+        409,
+        code,
+      );
+    }
     const messages: Record<number, string> = {
       401:
         path === '/api/auth/login'
           ? 'Проверьте имя пользователя и пароль.'
           : 'Сессия завершилась. Войдите снова.',
       403: 'Действие отклонено. Обновите страницу и проверьте вход.',
-      404: 'Цель не найдена.',
-      409:
-        path === '/api/v1/goals'
-          ? 'Не удалось сохранить изменённые параметры. Проверьте уже сохранённые цели.'
-          : 'Дата цели устарела. Создайте новый черновик.',
-      422: 'Проверьте поля: суммы с точностью до копейки, сроки и ограничения риска.',
+      422: 'Проверьте суммы и сроки плана.',
       429: 'Слишком много попыток входа. Повторите позже.',
     };
     throw new ApiError(
@@ -85,12 +102,10 @@ export const api = {
   login: (username: string, password: string) =>
     request<Session>('/api/auth/login', { username, password }),
   logout: () => request<Session>('/api/auth/logout', {}),
-  goals: (offset = 0, expectedAccount?: string) =>
-    request<GoalPage>(`/api/v1/goals?offset=${String(offset)}`, undefined, { expectedAccount }),
-  saveGoal: (goal: GoalInput, idempotencyKey?: string, expectedAccount?: string) =>
-    request<Goal>('/api/v1/goals', goal, { idempotencyKey, expectedAccount }),
-  confirm: (id: string, expectedAccount?: string) =>
-    request<Goal>(`/api/v1/goals/${id}/confirm`, { confirmed: true }, { expectedAccount }),
+  goal: (expectedAccount: string) =>
+    request<GoalState>('/api/v1/goal', undefined, { expectedAccount }),
+  saveGoal: (goal: GoalSaveInput, idempotencyKey: string, expectedAccount: string) =>
+    request<SavedPlan>('/api/v1/goal', goal, { method: 'PUT', idempotencyKey, expectedAccount }),
   budget: (input: OnboardingBudgetInput) => onboardingRequest<OnboardingBudget>('budget', input),
   preview: (input: OnboardingPreviewInput) =>
     onboardingRequest<OnboardingPreview>('preview', input),

@@ -262,7 +262,8 @@ function renderDemo(id) {
     demoSpecs[number] === null
       ? liveSwagger()
       : `<a href="swagger.html#${demoSpecs[number]}">${number > 5 ? 'Сессия и состояние сервиса' : 'Проектный Swagger'}</a>`;
-  return `<div class="eyebrow">Показ этапа ${number} · ${number === 0 ? 'Есть прототип' : 'Планируемый сценарий'}</div>${render(heading, 'briefs', { depth: 1 })}${render(start, 'briefs')}
+  const stageStatus = ['Есть прототип', 'Работает сводка'][number] ?? 'Планируемый сценарий';
+  return `<div class="eyebrow">Показ этапа ${number} · ${stageStatus}</div>${render(heading, 'briefs', { depth: 1 })}${render(start, 'briefs')}
     <div class="segments"><button data-part="0" aria-pressed="true">1. Пользователь</button><button data-part="1" aria-pressed="false">2. Техника и схема</button><button data-part="2" aria-pressed="false">Обе части</button></div>
     <div class="showcase"><div class="part">${scenes[id]}<details class="notes"><summary>Подсказки ведущему и ожидаемый результат</summary>${render(person, 'briefs')}</details></div><div class="part" hidden>${render(engineer, 'briefs')}${render(schema, 'briefs')}</div></div>
     <div class="cue">${render(repeat, 'briefs')}</div><div class="segue"><a href="#${firstCards[number]}">Открыть задачи этапа ${number}</a>${contract}<a href="#${demoIds[number + 1] ?? 'start'}">${number < 7 ? `К этапу ${number + 1} →` : 'К началу'}</a></div>`;

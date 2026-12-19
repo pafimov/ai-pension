@@ -1,12 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 const previewPath = '/api/v1/onboarding/preview';
 const budgetPath = '/api/v1/onboarding/budget';
-const goalsPath = '/api/v1/goals';
-const sessionPath = '/api/auth/session';
-const confirmationPattern = /\/api\/v1\/goals\/[^/]+\/confirm$/;
 
 function monthAfterYears(years: number) {
   const now = new Date();
@@ -58,61 +54,6 @@ function unexpectedErrors(page: Page, allowed: (url: string, message: string) =>
     }
   });
   return errors;
-}
-
-async function saveConfirmedGoal(page: Page, username: string, password: string) {
-  const createKeys: (string | null)[] = [];
-  page.on('request', (request) => {
-    if (request.url().endsWith(goalsPath) && request.method() === 'POST') {
-      createKeys.push(request.headers()['idempotency-key'] ?? null);
-    }
-  });
-  await page.route(
-    `**${goalsPath}`,
-    async (route) => {
-      const created = await route.fetch();
-      expect(created.status()).toBe(201);
-      await route.fulfill({ status: 503, json: { message: 'Unavailable' } });
-    },
-    { times: 1 },
-  );
-  await page.route(
-    confirmationPattern,
-    (route) => route.fulfill({ status: 401, json: { message: 'Expired' } }),
-    { times: 1 },
-  );
-  await page.getByRole('button', { name: 'Сохранить цель', exact: true }).click();
-  await expect(
-    page.getByText('Не удалось проверить вход. Войдите, чтобы сохранить цель.'),
-  ).toBeVisible();
-
-  async function signIn() {
-    await page.getByLabel('Имя пользователя', { exact: true }).fill(username);
-    await page.getByLabel('Пароль', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Войти', exact: true }).click();
-  }
-
-  await signIn();
-  const marker = `E2E-${randomUUID()}`;
-  await page.getByLabel('Пожелания к будущему плану (необязательно)', { exact: true }).fill(marker);
-  const save = page.getByRole('button', { name: 'Сохранить в мои цели', exact: true });
-  await save.click();
-  await expect(page.getByRole('alert')).toBeVisible();
-  await save.click();
-  await expect(page.getByRole('alert')).toContainText('Сессия завершилась.');
-  await signIn();
-  await page.getByRole('button', { name: 'Подтвердить черновик', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Цель сохранена' })).toBeVisible();
-  expect(createKeys).toEqual([expect.any(String), createKeys[0]]);
-  await page.getByRole('button', { name: 'Открыть мои цели', exact: true }).click();
-  await expect(page).toHaveURL(/\/goals\/?$/);
-  const goal = page.getByRole('listitem').filter({ hasText: marker });
-  await expect(goal).toHaveCount(1);
-  const confirmed = goal.getByText('Подтверждено', { exact: true });
-  await expect(confirmed).toBeVisible();
-  await expect(goal.getByText('4 000 ₽ в месяц', { exact: true })).toBeVisible();
-  await page.reload();
-  await expect(confirmed).toBeVisible();
 }
 
 const viewports = [
@@ -241,6 +182,7 @@ for (const { name, viewport, isMobile } of viewports) {
       expect(request).not.toHaveProperty('monthly_expenses');
       expect(await response.json()).toMatchObject({
         monthly_budget: null,
+        estimate_version: 'baseline-v1',
         projected_capital: '25200000.00',
         projected_monthly_income: '105000.00',
         required_capital: '28800000.00',
@@ -312,7 +254,7 @@ for (const { name, viewport, isMobile } of viewports) {
       await expectNoOverflow(page, viewport.width);
       const useNeeded = page.getByRole('button', { name: /Проверить со взносом 92\s000\s₽/ });
       await expect(useNeeded).toHaveClass('action');
-      await expect(page.getByRole('button', { name: 'Сохранить цель', exact: true })).toHaveClass(
+      await expect(page.getByRole('button', { name: 'Сохранить план', exact: true })).toHaveClass(
         'secondary',
       );
       await expect(page.getByLabel('Имя пользователя', { exact: true })).toHaveCount(0);
@@ -369,7 +311,7 @@ for (const { name, viewport, isMobile } of viewports) {
       expect(await atGoal.json()).toMatchObject({ projected_monthly_income: '120000.00' });
       await expect(resultHeading).toBeVisible();
       await expect(useNeeded).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Сохранить цель', exact: true })).toHaveClass(
+      await expect(page.getByRole('button', { name: 'Сохранить план', exact: true })).toHaveClass(
         'action',
       );
       await expect(page.getByRole('button', { name: 'Изменить взнос', exact: true })).toHaveClass(
@@ -422,20 +364,12 @@ for (const { name, viewport, isMobile } of viewports) {
         await expect(page.getByLabel('Уже накоплено на пенсию, ₽', { exact: true })).toBeFocused();
       });
     } else {
-      test('optional budget recalculates the safe contribution and saving recovers after service and session failures', async ({
+      test('optional budget recalculates the safe contribution and recovers after service failure', async ({
         page,
       }) => {
         const errors = unexpectedErrors(
           page,
-          (url, message) =>
-            ((url.endsWith(goalsPath) || url.endsWith(sessionPath) || url.endsWith(budgetPath)) &&
-              message.includes('503')) ||
-            (confirmationPattern.test(url) && message.includes('401')),
-        );
-        await page.route(
-          `**${sessionPath}`,
-          (route) => route.fulfill({ status: 503, json: { message: 'Unavailable' } }),
-          { times: 1 },
+          (url, message) => url.endsWith(budgetPath) && message.includes('503'),
         );
         await page.goto('/plan');
         await page.getByLabel('Желаемая пенсия в месяц, ₽', { exact: true }).fill('10000');
@@ -488,9 +422,6 @@ for (const { name, viewport, isMobile } of viewports) {
         });
         await expect(page.getByRole('button', { name: /Проверить со взносом/ })).toHaveCount(0);
 
-        const username = process.env['E2E_USERNAME'];
-        const password = process.env['E2E_PASSWORD'];
-        if (username && password) await saveConfirmedGoal(page, username, password);
         expect(errors).toEqual([]);
       });
     }

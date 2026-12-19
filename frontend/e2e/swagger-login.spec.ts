@@ -27,5 +27,6 @@ test('Swagger направляет на вход и возвращает к до
   ]);
   await expect(page).toHaveURL(docsUrl.href);
   expect(docs.status()).toBe(200);
-  await expect(page.locator('#operations-default-listGoals')).toBeVisible();
+  await expect(page.locator('#operations-default-getGoal')).toBeVisible();
+  await expect(page.locator('#operations-default-saveGoal')).toBeVisible();
 });

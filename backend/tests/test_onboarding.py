@@ -63,6 +63,7 @@ def test_guest_gets_preview_without_account_or_storage(guest):
     assert response.json() == {
         "monthly_budget": "11500.30",
         "as_of": "2026-12-01",
+        "estimate_version": "baseline-v1",
         "months_to_payout": 12,
         "projected_capital": "96000.00",
         "projected_monthly_income": "8000.00",
@@ -91,7 +92,7 @@ def test_guest_gets_preview_without_account_or_storage(guest):
     }
     assert response["Cache-Control"] == "no-store, private"
     assert "sessionid" not in response.cookies
-    assert guest.get("/api/v1/goals").status_code == 401
+    assert guest.get("/api/v1/goal").status_code == 401
     assert not User.objects.exists()
     assert not Goal.objects.exists()
     assert not Session.objects.exists()
@@ -146,6 +147,7 @@ def test_direct_contribution_supports_a_long_horizon_without_budget_disclosure(g
     assert result.json() == {
         "monthly_budget": None,
         "as_of": "2026-12-01",
+        "estimate_version": "baseline-v1",
         "months_to_payout": 300,
         "projected_capital": "5000000.00",
         "projected_monthly_income": "20833.33",

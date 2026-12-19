@@ -1,0 +1,138 @@
+.cabinet-plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.cabinet-plan .cabinet-forecast {
+  background: var(--soft);
+}
+
+.cabinet-status {
+  width: fit-content;
+  margin-bottom: 0.9rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: 0.4rem;
+  color: var(--accent-dark);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.cabinet-status-shortfall,
+.cabinet-status-update_needed {
+  color: var(--error);
+}
+
+.cabinet-amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.55rem;
+  line-height: 1.15;
+}
+
+.cabinet-amount strong {
+  font-size: clamp(2rem, 5vw, 3.75rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.cabinet-progress {
+  margin-bottom: 0.9rem;
+}
+
+.cabinet-progress p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 0.5rem;
+  font-size: 0.91rem;
+}
+
+.cabinet-progress progress {
+  display: block;
+  width: 100%;
+  height: 0.55rem;
+  margin-top: 0.4rem;
+  accent-color: var(--accent-dark);
+}
+
+.cabinet-forecast button,
+.cabinet-next button {
+  margin-top: 1rem;
+}
+
+.cabinet-contribution {
+  display: grid;
+  gap: 0.2rem;
+  margin-bottom: 0.35rem;
+}
+
+.cabinet-contribution strong {
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.cabinet-reason {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.cabinet-questions {
+  grid-column: 1 / -1;
+}
+
+.cabinet-questions h2 {
+  margin-bottom: 0.6rem;
+  font-size: 1.3rem;
+}
+
+.cabinet-questions details {
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.cabinet-questions summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.cabinet-questions details p {
+  margin-top: 0.4rem;
+}
+
+.legacy-inputs {
+  margin-top: 1.25rem;
+  max-width: 46rem;
+}
+
+.legacy-inputs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legacy-inputs li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.8rem;
+  margin-top: 0.8rem;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .cabinet-plan {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+}

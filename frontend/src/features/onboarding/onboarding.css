@@ -712,9 +712,26 @@ progress::-moz-progress-bar {
 }
 
 .save-panel {
-  margin-top: 1.5rem;
-  padding-top: 1.2rem;
-  border-top: 1px solid var(--border);
+  margin-bottom: 1.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.save-panel > button {
+  margin-top: 0.65rem;
+}
+
+.save-confirmation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.save-confirmation > button {
+  margin-top: 0;
 }
 
 .save-panel h2 {
@@ -725,10 +742,6 @@ progress::-moz-progress-bar {
 
 .save-panel form {
   max-width: 34rem;
-}
-
-.close-save {
-  margin-top: 0.75rem;
 }
 
 .savings-guide-header,

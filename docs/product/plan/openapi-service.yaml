@@ -13,8 +13,12 @@ paths:
   /api/auth/session:
     get:
       operationId: getSession
-      summary: Получить состояние сессии
-      description: Публичный маршрут. При действующей cookie sessionid возвращает имя пользователя.
+      summary: Проверить вход и получить CSRF-cookie
+      description: >-
+        Вызовите при открытии приложения, перед входом или после истечения сессии. Тело запроса не нужно.
+        Если браузер передаст действующую cookie `sessionid`, ответ `200` содержит имя пользователя. Для
+        гостя сервер возвращает `user: null`. Оба ответа устанавливают или обновляют cookie `csrftoken` для
+        запросов записи.
       security:
         - {}
         - sessionCookie: []
@@ -34,14 +38,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Session'
+            example:
+              user: null
   /api/auth/login:
     post:
       operationId: signIn
-      summary: Войти
-      description: >
-        Django проверяет CSRF перед аутентификацией, включая Origin, а для
-        HTTPS без Origin проверяет Referer. После входа CSRF-токен обновляется.
-        Перед следующим POST прочитайте актуальную cookie csrftoken.
+      summary: Войти в учётную запись
+      description: >-
+        Передайте `username` и `password` в JSON. Сначала получите `csrftoken` через `GET /api/auth/session`
+        и передайте её текущее значение в `X-CSRFToken`. Django проверяет CSRF до входа. Для HTTPS
+        без заголовка `Origin` проверяет `Referer`. При `200` ответ содержит имя пользователя, сервер
+        устанавливает cookie сессии и выдаёт новый CSRF-токен. Читайте новое значение cookie перед
+        следующим запросом записи.
+
+        `400` означает некорректный запрос, `401` означает отказ во входе, `403` указывает на проверку CSRF.
+        После `429` повторите попытку позже.
       security:
         - csrfCookie: []
           csrfHeader: []
@@ -70,6 +81,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SignedInSession'
+            example:
+              user:
+                username: demo-user
         '400':
           description: Неверный JSON или недопустимые поля
           headers:
@@ -108,10 +122,11 @@ paths:
   /api/auth/logout:
     post:
       operationId: signOut
-      summary: Выйти
-      description: >
-        Удаляет действующую серверную сессию. При корректном CSRF гостевой
-        запрос также возвращает 200. Тело запроса необязательно.
+      summary: Завершить текущую сессию
+      description: >-
+        Передайте актуальное значение cookie `csrftoken` в `X-CSRFToken`. Тело запроса необязательно. При
+        `200` сервер завершает текущую сессию, удаляет её cookie и возвращает `user: null`. Гость с
+        действующим CSRF-токеном также получает `200`. При `403` обновите CSRF-cookie через маршрут сессии.
       security:
         - csrfCookie: []
           csrfHeader: []
@@ -137,6 +152,9 @@ paths:
     get:
       operationId: checkLiveness
       summary: Проверить, отвечает ли приложение
+      description: >-
+        Используйте для проверки, что HTTP-процесс запущен. Запрос не требует сессии и доступа к базе. Ответ
+        `200` содержит `status: ok`. Для проверки базы используйте `GET /health/ready`.
       security: []
       responses:
         '200':
@@ -148,7 +166,11 @@ paths:
   /health/ready:
     get:
       operationId: checkReadiness
-      summary: Проверить доступность таблицы целей
+      summary: Проверить готовность базы приложения
+      description: >-
+        Используйте перед направлением трафика к приложению. Запрос не требует сессии. Сервер выполняет
+        проверочный запрос к таблице `pension_goal`. При успехе ответ содержит `status: ready` и код `200`.
+        При ошибке базы ответ содержит `status: unavailable` и код `503`.
       security: []
       responses:
         '200':

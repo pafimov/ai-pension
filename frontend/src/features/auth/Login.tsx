@@ -36,7 +36,9 @@ export function Login({
         void submit(event);
       }}
     >
-      <p>Самостоятельная регистрация пока недоступна. Рассчитать пенсию можно без аккаунта.</p>
+      {!embedded && (
+        <p>Самостоятельная регистрация пока недоступна. Рассчитать пенсию можно без аккаунта.</p>
+      )}
       <label>
         Имя пользователя
         <input name="username" autoComplete="username" required maxLength={150} />

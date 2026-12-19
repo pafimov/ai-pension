@@ -2,7 +2,9 @@ from datetime import date
 from decimal import ROUND_DOWN, Context, Decimal, localcontext
 
 from pension.domain.capital import CENT, ZERO, capital_plan
-from pension.schemas import MoneyPath, MoneyPathPoint, OnboardingPreview, OnboardingPreviewInput
+from pension.schemas import CalculationInput, MoneyPath, MoneyPathPoint, OnboardingPreview
+
+ESTIMATE_VERSION = "baseline-v1"
 
 
 class PreviewStartOutOfRange(ValueError):
@@ -10,7 +12,7 @@ class PreviewStartOutOfRange(ValueError):
 
 
 def _build_money_path(
-    payload: OnboardingPreviewInput,
+    payload: CalculationInput,
     as_of: date,
     months: int,
     peak: Decimal,
@@ -49,7 +51,9 @@ def _build_money_path(
         )
 
 
-def build_preview(payload: OnboardingPreviewInput, as_of: date) -> OnboardingPreview:
+def build_preview(
+    payload: CalculationInput, as_of: date, *, monthly_budget: Decimal | None = None
+) -> OnboardingPreview:
     months = (payload.payout_start.year - as_of.year) * 12
     months += payload.payout_start.month - as_of.month
     if not 0 <= months <= 1200:
@@ -72,10 +76,9 @@ def build_preview(payload: OnboardingPreviewInput, as_of: date) -> OnboardingPre
 
     return OnboardingPreview(
         as_of=as_of,
+        estimate_version=ESTIMATE_VERSION,
         months_to_payout=months,
-        monthly_budget=f"{payload.monthly_budget:.2f}"
-        if payload.monthly_budget is not None
-        else None,
+        monthly_budget=f"{monthly_budget:.2f}" if monthly_budget is not None else None,
         projected_capital=f"{plan.available_capital:.2f}",
         projected_monthly_income=f"{monthly_income:.2f}",
         required_capital=f"{required:.2f}",

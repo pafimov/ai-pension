@@ -58,13 +58,21 @@ def test_staff_swagger_shows_the_live_schema(client):
     for path in assets:
         asset = client.get(path)
         assert asset.status_code == 200
-        assert next(iter(asset.streaming_content))
-        asset.close()
+        assert b"".join(asset.streaming_content)
     assert client.get("/api/v1/docs/assets/ninja/unknown.js").status_code == 404
 
     schema = client.get(settings["url"])
     assert schema.status_code == 200
     assert schema["Cache-Control"] == "no-store, private"
     document = schema.json()
-    assert document["paths"]["/api/v1/goals"]["get"]["operationId"] == "listGoals"
-    assert "GoalPage" in document["components"]["schemas"]
+    goal = document["paths"]["/api/v1/goal"]
+    assert goal["get"]["operationId"] == "getGoal"
+    assert goal["put"]["operationId"] == "saveGoal"
+    assert "GoalState" in document["components"]["schemas"]
+    assert not any(path.startswith("/api/v1/goals") for path in document["paths"])
+    for path in document["paths"].values():
+        for method in {"get", "post", "put", "patch", "delete"} & path.keys():
+            operation = path[method]
+            assert operation["summary"]
+            assert operation["description"]
+            assert all(response["description"] for response in operation["responses"].values())
