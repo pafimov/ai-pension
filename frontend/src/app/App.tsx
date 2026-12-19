@@ -28,6 +28,13 @@ function currentScreen(): Screen {
   return window.location.pathname === paths.account ? 'account' : 'home';
 }
 
+function fromSwagger(): boolean {
+  return (
+    window.location.pathname === paths.account &&
+    new URLSearchParams(window.location.search).get('from') === 'swagger'
+  );
+}
+
 export function App() {
   const [screen, setScreen] = useState(currentScreen);
   const [hasStarted, setHasStarted] = useState(() => screen === 'onboarding');
@@ -94,6 +101,10 @@ export function App() {
   }
 
   function loginToAccount(value: Session) {
+    if (value.user && fromSwagger()) {
+      window.location.replace('/api/v1/docs');
+      return;
+    }
     setSession(value);
     document.getElementById('main')?.focus({ preventScroll: true });
   }
@@ -173,7 +184,8 @@ export function App() {
             />
           ) : session ? (
             <section className="account-sign-in">
-              <h1>Мои цели</h1>
+              <h1>{fromSwagger() ? 'Вход в Swagger' : 'Мои цели'}</h1>
+              {fromSwagger() && <p>Войдите под учётной записью сотрудника.</p>}
               <Login onLogin={loginToAccount} />
             </section>
           ) : sessionError ? (

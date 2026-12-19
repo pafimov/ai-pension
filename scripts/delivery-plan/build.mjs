@@ -14,7 +14,6 @@ if (!['http:', 'https:'].includes(app.protocol) || app.username || app.password)
 }
 const swaggerUrl = new URL('/api/v1/docs', app).href;
 const schemaUrl = new URL('/api/v1/openapi.json', app).href;
-const loginUrl = new URL('/goals', app).href;
 
 const paths = {
   start: 'docs/product/delivery-plan.md',
@@ -273,7 +272,7 @@ const technicalLinks = {
   eng: `<nav class="demo-api" aria-label="Документация API">${liveSwagger('demo-primary')}
     <a href="${escape(schemaUrl)}" target="_blank" rel="noopener">Живая схема OpenAPI ↗</a>
     <a href="swagger.html#2">Проектный Swagger</a>
-    <p>Для серверной документации <a href="${escape(loginUrl)}" target="_blank" rel="noopener">войдите в приложение</a> под учётной записью сотрудника.</p></nav>`,
+    <p>Если вход ещё не выполнен, ссылка Swagger откроет форму входа для сотрудников.</p></nav>`,
   atlas: `<nav class="demo-api" aria-label="Технические материалы">${liveSwagger('demo-primary')}<a href="#now">Архитектура текущей версии</a></nav>
     <nav class="section-jumps" aria-label="Схемы архитектуры"><a href="#atlas--участники-и-источники">Участники</a><a href="#atlas--контейнеры-и-прикладные-модули">Контейнеры</a><a href="#atlas--данные-и-воспроизводимость">Модель данных</a><a href="#atlas--развёртывание-контроль-и-выпуск">Развёртывание</a></nav>`,
   now: `<nav class="demo-api" aria-label="Технические материалы">${liveSwagger('demo-primary')}<a href="#eng">Схемы и API</a><a href="#atlas">Целевая архитектура</a></nav>`,

@@ -9,10 +9,13 @@ pytestmark = pytest.mark.django_db
 DOCS = "/api/v1/docs"
 SCHEMA = "/api/v1/openapi.json"
 BUNDLE = "/api/v1/docs/assets/ninja/swagger-ui-bundle.js"
+LOGIN = "/goals?from=swagger"
 
 
-@pytest.mark.parametrize("account", ["guest", "regular", "inactive-staff"])
-def test_api_docs_require_active_staff(client, account):
+@pytest.mark.parametrize(
+    ("account", "page_status"), [("guest", 302), ("regular", 403), ("inactive-staff", 302)]
+)
+def test_api_docs_require_active_staff(client, account, page_status):
     if account != "guest":
         client.force_login(
             User.objects.create_user(
@@ -22,7 +25,15 @@ def test_api_docs_require_active_staff(client, account):
             )
         )
 
-    for path in (DOCS, SCHEMA, BUNDLE):
+    page = client.get(DOCS)
+    assert page.status_code == page_status
+    assert page["Cache-Control"] == "no-store, private"
+    if page_status == 302:
+        assert page["Location"] == LOGIN
+    else:
+        assert f'href="{LOGIN}"' in page.content.decode()
+
+    for path in (SCHEMA, BUNDLE):
         response = client.get(path)
         assert response.status_code == 403
         assert response["Cache-Control"] == "no-store, private"

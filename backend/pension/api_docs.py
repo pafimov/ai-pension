@@ -2,7 +2,8 @@ from functools import wraps
 from importlib.resources import files
 
 from django.core.exceptions import PermissionDenied
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponseRedirect
+from django.shortcuts import render
 from django.views.decorators.http import require_safe
 from ninja.openapi.docs import Swagger
 
@@ -22,9 +23,13 @@ class StaffSwagger(Swagger):
 def staff_only(view):
     @wraps(view)
     def wrapped(request, *args, **kwargs):
-        if not (request.user.is_active and request.user.is_staff):
-            raise PermissionDenied("Документация API доступна сотрудникам после входа.")
-        return view(request, *args, **kwargs)
+        if request.user.is_active and request.user.is_staff:
+            return view(request, *args, **kwargs)
+        if request.resolver_match and request.resolver_match.url_name == "openapi-view":
+            if not request.user.is_authenticated:
+                return HttpResponseRedirect("/goals?from=swagger")
+            return render(request, "pension/swagger_denied.html", status=403)
+        raise PermissionDenied("Документация API доступна сотрудникам после входа.")
 
     return require_safe(wrapped)
 
