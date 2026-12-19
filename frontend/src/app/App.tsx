@@ -3,6 +3,7 @@ import { Login } from '../features/auth/Login';
 import { Account } from '../features/goals/Account';
 import { Landing } from '../features/onboarding/Landing';
 import { Onboarding } from '../features/onboarding/Onboarding';
+import type { JourneySeed } from '../features/onboarding/answers';
 import { SavingsGuide } from '../features/onboarding/SavingsGuide';
 import { api } from '../shared/api/client';
 import type { Session } from '../shared/api/client';
@@ -19,7 +20,7 @@ const titles: Record<Screen, string> = {
   home: 'Личная пенсия',
   onboarding: 'Расчёт личных выплат · Личная пенсия',
   guide: 'Справка о накоплениях · Личная пенсия',
-  account: 'Мои цели · Личная пенсия',
+  account: 'Моя пенсия · Личная пенсия',
 };
 
 function currentScreen(): Screen {
@@ -28,13 +29,24 @@ function currentScreen(): Screen {
   return window.location.pathname === paths.account ? 'account' : 'home';
 }
 
+function fromSwagger(): boolean {
+  return (
+    window.location.pathname === paths.account &&
+    new URLSearchParams(window.location.search).get('from') === 'swagger'
+  );
+}
+
 export function App() {
   const [screen, setScreen] = useState(currentScreen);
   const [hasStarted, setHasStarted] = useState(() => screen === 'onboarding');
   const [session, setSession] = useState<Session | null>(null);
   const [sessionError, setSessionError] = useState(false);
   const [sessionAttempt, setSessionAttempt] = useState(0);
+  const [journey, setJourney] = useState<{ seed: JourneySeed | null; owner: string } | null>(null);
+  const [journeyKey, setJourneyKey] = useState(0);
+  const [planRevision, setPlanRevision] = useState(0);
   const previousScreen = useRef(screen);
+  const username = session?.user?.username;
 
   useEffect(() => {
     function restoreScreen() {
@@ -73,7 +85,15 @@ export function App() {
 
   const expireSession = useCallback(() => {
     setSession({ user: null });
+    if (journey) {
+      setJourney(null);
+      setHasStarted(false);
+    }
     document.getElementById('main')?.focus({ preventScroll: true });
+  }, [journey]);
+
+  const refreshPlan = useCallback(() => {
+    setPlanRevision((previous) => previous + 1);
   }, []);
 
   function navigate(next: Screen) {
@@ -89,11 +109,16 @@ export function App() {
 
   function logout(value: Session) {
     setSession(value);
+    setJourney(null);
     setHasStarted(false);
     document.getElementById('main')?.focus({ preventScroll: true });
   }
 
   function loginToAccount(value: Session) {
+    if (value.user && fromSwagger()) {
+      window.location.replace('/api/v1/docs');
+      return;
+    }
     setSession(value);
     document.getElementById('main')?.focus({ preventScroll: true });
   }
@@ -146,12 +171,15 @@ export function App() {
         {hasStarted && (
           <div hidden={screen !== 'onboarding'}>
             <Onboarding
+              key={journeyKey}
               active={screen === 'onboarding'}
               session={session}
-              sessionCheckFailed={sessionError && !session}
+              seed={journey?.seed ?? null}
+              seedOwner={journey?.owner ?? null}
               onLogin={setSession}
+              onSaved={refreshPlan}
               onExit={() => {
-                navigate('home');
+                navigate(journey ? 'account' : 'home');
               }}
               onAccount={() => {
                 navigate('account');
@@ -164,16 +192,23 @@ export function App() {
         )}
         {screen === 'guide' && <SavingsGuide hasStarted={hasStarted} onPlan={start} />}
         {screen === 'account' &&
-          (session?.user ? (
+          (username ? (
             <Account
-              key={session.user.username}
-              user={session.user.username}
+              key={username}
+              user={username}
+              planRevision={planRevision}
               onLogout={logout}
               onSessionExpired={expireSession}
+              onPlan={(seed) => {
+                setJourney({ seed, owner: username });
+                setJourneyKey((previous) => previous + 1);
+                start();
+              }}
             />
           ) : session ? (
             <section className="account-sign-in">
-              <h1>Мои цели</h1>
+              <h1>{fromSwagger() ? 'Вход в Swagger' : 'Моя пенсия'}</h1>
+              {fromSwagger() && <p>Войдите под учётной записью сотрудника.</p>}
               <Login onLogin={loginToAccount} />
             </section>
           ) : sessionError ? (
@@ -181,7 +216,7 @@ export function App() {
               className="card account-unavailable"
               aria-labelledby="account-unavailable-title"
             >
-              <h1 id="account-unavailable-title">Мои цели</h1>
+              <h1 id="account-unavailable-title">Моя пенсия</h1>
               <p role="alert">Не удалось проверить вход в личный кабинет.</p>
               <button
                 type="button"

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Контракты API · Личная пенсия</title>
+  <style>
+    @@CSS@@
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172f53; background: #f5f8ff; }
+    body { margin: 0; }
+    header { background: #103c88; color: white; }
+    .page { width: min(100% - 32px, 1120px); margin-inline: auto; min-width: 0; }
+    .heading { padding-block: 1.4rem; }
+    .heading a { color: white; text-underline-offset: .2em; }
+    .heading h1 { font-size: clamp(1.5rem, 3vw, 2.2rem); margin: .55rem 0 0; }
+    .controls { padding-top: 1.25rem; }
+    .controls label { display: block; font-weight: 650; margin-bottom: .35rem; }
+    select { width: min(100%, 34rem); min-height: 44px; font: inherit; color: inherit; border: 1px solid #536e94; border-radius: .4rem; padding: .55rem; background: white; }
+    :focus-visible { outline: 3px solid #0064dc; outline-offset: 3px; }
+    header :focus-visible { outline-color: white; }
+    #swagger-ui { max-width: 100%; overflow-x: clip; }
+    .swagger-ui .wrapper { padding-inline: 0; }
+    .swagger-ui .info { margin-block: 1.5rem; }
+    .swagger-ui .info .title { font-size: clamp(1.4rem, 3vw, 2rem); }
+    .swagger-ui .scheme-container, .swagger-ui .auth-wrapper, .swagger-ui .authorization__btn, .swagger-ui .try-out { display: none; }
+    .swagger-ui .opblock-summary-path { min-width: 0; white-space: normal; }
+    .swagger-ui .opblock-summary-control { min-width: 0; }
+    .swagger-ui .opblock-summary-path > span, .swagger-ui .opblock-summary-path a,
+    .swagger-ui .opblock-summary-description, .swagger-ui td { overflow-wrap: anywhere; }
+    .swagger-ui .opblock-body, .swagger-ui .models { overflow-x: auto; }
+    footer { margin-block: 2rem; }
+    footer summary { cursor: pointer; }
+    footer pre { white-space: pre-wrap; overflow-wrap: anywhere; background: white; padding: 1rem; }
+    @media (max-width: 520px) {
+      .swagger-ui .opblock .opblock-summary { flex-wrap: wrap; }
+      .swagger-ui .opblock .opblock-summary-description { flex-basis: 100%; margin-top: .35rem; }
+      .swagger-ui .opblock-tag { padding-inline: .5rem; }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="page heading"><a href="@@PLAN_LINK@@">← К плану</a><h1>Контракты API</h1></div></header>
+  <main class="page">
+    <div class="controls">
+      <label for="contract">Схема для просмотра</label>
+      <select id="contract">
+        <option value="0">Цели и гостевой расчёт · действует</option>
+        <option value="1">Сессия и состояние сервиса · действует</option>
+        <option value="2">Планировщик · проект</option>
+        <option value="3">Закрытый тестовый стенд · проект</option>
+      </select>
+    </div>
+    <div id="swagger-ui"></div>
+    <footer><details><summary>Лицензии Swagger UI и его библиотек</summary><pre>@@LICENSES@@</pre></details></footer>
+  </main>
+  <script type="application/json" id="embedded-schemas">@@CONTRACTS@@</script>
+  <script>@@BUNDLE@@</script>
+  <script>
+    const contracts = JSON.parse(document.getElementById('embedded-schemas').textContent);
+    const selector = document.getElementById('contract');
+    const viewer = SwaggerUIBundle({
+      domNode: document.getElementById('swagger-ui'),
+      validatorUrl: null,
+      supportedSubmitMethods: [],
+      tryItOutEnabled: false,
+      persistAuthorization: false,
+      deepLinking: false,
+      docExpansion: 'list',
+      queryConfigEnabled: false,
+      plugins: [() => ({components: {
+        authorizeBtn: () => null,
+        authorizeOperationBtn: () => null,
+        auths: () => null,
+      }})],
+    });
+
+    const resolveSubtree = viewer.fn.resolveSubtree;
+    // Swagger resolves local $refs against this URI in the embedded document.
+    // Using the file:// page URL as the base makes that lookup fail.
+    viewer.fn.resolveSubtree = (spec, path, options) => resolveSubtree(spec, path, {
+      ...options,
+      baseDoc: 'https://localhost/openapi.json',
+    });
+
+    function render() {
+      viewer.specActions.updateSpec(contracts[Number(selector.value)]);
+    }
+
+    if (/^#[0-3]$/.test(location.hash)) selector.value = location.hash.slice(1);
+    selector.addEventListener('change', render);
+    render();
+  </script>
+</body>
+</html>

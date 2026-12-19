@@ -25,6 +25,7 @@ export function Result({
   const hasShortfall = result.capital_shortfall !== '0.00';
   const payoutStartsNow = result.months_to_payout === 0;
   const hasFutureContributions = !payoutStartsNow && answers.contribution !== '0.00';
+  const usesFixedContribution = result.inflation_scenario === 'cbr-2026-12-18';
   const months = durationMonths(answers);
   const payoutPeriod = months === null ? '' : formatDuration(months);
 
@@ -74,13 +75,16 @@ export function Result({
             <strong>По плану выплаты растут вместе с ценами,</strong> чтобы сохранять покупательную
             способность.
           </p>
-          {hasFutureContributions && (
-            <p>
-              <strong>Ежемесячный взнос остаётся фиксированным.</strong> Расчёт учитывает, что с
-              ростом цен на тот же взнос можно купить меньше.
-            </p>
-          )}
-          {result.inflation_scenario === 'cbr-2026-12-18' && (
+          {hasFutureContributions &&
+            (usesFixedContribution ? (
+              <p>
+                <strong>Ежемесячный взнос остаётся фиксированным.</strong> Расчёт учитывает, что с
+                ростом цен на тот же взнос можно купить меньше.
+              </p>
+            ) : (
+              <p>В этой оценке взносы указаны в сегодняшних рублях и растут вместе с ценами.</p>
+            ))}
+          {usesFixedContribution && (
             <p className="result-payout-example">
               При инфляции 4% в год через 10 лет на <strong>{formatMoney('44400')}</strong> можно
               купить примерно столько же, сколько на <strong>{formatMoney('30000')}</strong>{' '}
@@ -193,7 +197,8 @@ export function Result({
               ) : (
                 <>
                   {formatMoney(answers.savings)} +{' '}
-                  {formatMoney(result.money_path.total_contributions)} после поправки на инфляцию ={' '}
+                  {formatMoney(result.money_path.total_contributions)}
+                  {usesFixedContribution && ' после поправки на инфляцию'} ={' '}
                   {formatMoney(result.projected_capital)}
                 </>
               )}
@@ -206,13 +211,19 @@ export function Result({
             </dd>
           </div>
         </dl>
-        {!payoutStartsNow && (
-          <p>
-            Вы вносите {formatMoney(answers.contribution)} в месяц. Сначала переводим каждый из{' '}
-            {result.months_to_payout} взносов в сегодняшние рубли, затем складываем.
-          </p>
-        )}
-        <p>Делим накопленный капитал на число выплат. Сумму выплаты округляем вниз до копейки.</p>
+        {!payoutStartsNow &&
+          (usesFixedContribution ? (
+            <p>
+              Вы вносите {formatMoney(answers.contribution)} в месяц. Сначала переводим каждый из{' '}
+              {result.months_to_payout} взносов в сегодняшние рубли, затем складываем.
+            </p>
+          ) : (
+            <p>
+              Складываем {result.months_to_payout} взносов по {formatMoney(answers.contribution)} в
+              сегодняшних рублях.
+            </p>
+          ))}
+        <p>Делим накопленный капитал на число выплат.</p>
       </details>
     </div>
   );

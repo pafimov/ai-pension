@@ -1,21 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../../shared/api/client';
-import type { OnboardingPreview, Session } from '../../shared/api/client';
-import { useGoalRequestKey } from '../goals/useGoalRequestKey';
+import type { GoalSaveInput, OnboardingPreview, Session } from '../../shared/api/client';
 import {
+  answersFromPlan,
   decimalAmount,
   durationMonths,
-  emptyAnswers,
   exceedsAmount,
   formatMoney,
   monthBounds,
 } from './answers';
-import type { Answers, Field, FormStep } from './answers';
+import type { Answers, Field, FormStep, JourneySeed } from './answers';
 import { GoalFields, SavingsFields } from './QuestionFields';
 import type { FieldError } from './QuestionFields';
 import { Review } from './Review';
 import { Result } from './Result';
 import { SaveGoalPanel } from './SaveGoalPanel';
+import { usePlanSave } from './usePlanSave';
 
 type Step = FormStep | 'result';
 type ErrorNotice = FieldError | { field: null; text: string };
@@ -75,27 +75,35 @@ function normalizedAmounts(answers: Answers): Answers {
 export function Onboarding({
   active,
   session,
-  sessionCheckFailed,
+  seed,
+  seedOwner,
   onLogin,
+  onSaved,
   onExit,
   onAccount,
   onGuide,
 }: {
   active: boolean;
   session: Session | null;
-  sessionCheckFailed: boolean;
+  seed: JourneySeed | null;
+  seedOwner: string | null;
   onLogin: (session: Session) => void;
+  onSaved: () => void;
   onExit: () => void;
   onAccount: () => void;
   onGuide: () => void;
 }) {
-  const [step, setStep] = useState<Step>('goal');
-  const [answers, setAnswers] = useState<Answers>(emptyAnswers);
+  const [step, setStep] = useState<Step>(() => {
+    if (seed?.kind === 'saved') return 'result';
+    return seed?.contribution === undefined ? 'goal' : 'savings';
+  });
+  const [answers, setAnswers] = useState(() => answersFromPlan(seed));
   const [editing, setEditing] = useState<EditSnapshot | null>(null);
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [budget, setBudget] = useState<string | null>(null);
-  const [result, setResult] = useState<OnboardingPreview | null>(null);
-  const [saveOpen, setSaveOpen] = useState(false);
+  const [result, setResult] = useState<OnboardingPreview | null>(() =>
+    seed?.kind === 'saved' ? seed.plan.estimate : null,
+  );
   const [error, setError] = useState<ErrorNotice | null>(null);
   const [busy, setBusy] = useState<BudgetMode | null>(null);
   const running = useRef(false);
@@ -105,7 +113,11 @@ export function Onboarding({
   const saveButtonRef = useRef<HTMLButtonElement>(null);
   const restoreSaveFocus = useRef(false);
   const editFocus = useRef<Field | null>(null);
-  const { keyForGoal, finish } = useGoalRequestKey();
+  const {
+    state: saveState,
+    setState: setSaveState,
+    save,
+  } = usePlanSave(seed?.kind === 'saved', onSaved);
 
   useEffect(() => {
     if (active) {
@@ -130,11 +142,11 @@ export function Onboarding({
   }, [active, error]);
 
   useEffect(() => {
-    if (!saveOpen && restoreSaveFocus.current) {
+    if (saveState.kind === 'idle' && restoreSaveFocus.current) {
       restoreSaveFocus.current = false;
       saveButtonRef.current?.focus();
     }
-  }, [saveOpen]);
+  }, [saveState.kind]);
 
   function go(next: Step) {
     setError(null);
@@ -175,7 +187,6 @@ export function Onboarding({
 
   function edit(next: FormStep, field?: Field) {
     setEditing({ answers, budgetOpen, budget });
-    setSaveOpen(false);
     editFocus.current = field ?? null;
     go(next);
   }
@@ -281,11 +292,17 @@ export function Onboarding({
           ? { ...input, take_home_income: normalized.income, monthly_expenses: normalized.expenses }
           : { ...input, contribution_mode: 'direct' },
       );
+      const account = session ?? (await api.session().catch(() => null));
       setAnswers(normalized);
       setResult(preview);
       setEditing(null);
-      setSaveOpen(false);
       go('result');
+      if (account?.user && (!seedOwner || seedOwner === account.user.username)) {
+        if (session === null) onLogin(account);
+        await save(savePayload(normalized, months, preview), account.user.username);
+      } else {
+        setSaveState({ kind: 'idle' });
+      }
     } catch (cause) {
       await reportFailure(cause, 'рассчитать план');
     } finally {
@@ -308,12 +325,38 @@ export function Onboarding({
 
   function closeSave() {
     restoreSaveFocus.current = true;
-    setSaveOpen(false);
+    setSaveState({ kind: 'idle' });
   }
 
   const fieldError = error?.field ? error : null;
   const commonFields = { answers, error: fieldError, onChange: change };
   const payoutMonths = durationMonths(answers);
+  const saveInput =
+    result && payoutMonths !== null ? savePayload(answers, payoutMonths, result) : null;
+  const saveBlocked = saveState.kind === 'login' || saveState.kind === 'saving';
+
+  function requestSave() {
+    if (!saveInput) return;
+    const user = session?.user?.username;
+    if (user && (!seedOwner || user === seedOwner)) void save(saveInput, user);
+    else setSaveState(seedOwner ? { kind: 'login', user: seedOwner } : { kind: 'login' });
+  }
+
+  function signInForSave(next: Session) {
+    if (!saveInput || !next.user) return;
+    const owner = seedOwner ?? (saveState.kind === 'login' ? saveState.user : undefined);
+    if (owner && next.user.username !== owner) {
+      setSaveState({
+        kind: 'login',
+        user: owner,
+        error: 'Для сохранения войдите под той же учётной записью.',
+      });
+      return;
+    }
+    onLogin(next);
+    void save(saveInput, next.user.username);
+  }
+
   const hasShortfall = result !== null && result.capital_shortfall !== '0.00';
   const startsNow = result !== null && result.months_to_payout === 0;
   const requiredContribution = result?.required_monthly_contribution ?? null;
@@ -329,11 +372,9 @@ export function Onboarding({
       type="button"
       className={hasShortfall ? 'secondary' : 'action'}
       ref={saveButtonRef}
-      onClick={() => {
-        setSaveOpen(true);
-      }}
+      onClick={requestSave}
     >
-      Сохранить цель
+      Сохранить план
     </button>
   );
   const changeFundsAction = (
@@ -374,7 +415,9 @@ export function Onboarding({
         </h1>
         {step === 'goal' && (
           <p className="step-description">
-            Выберите размер личной пенсии и срок выплат из своих накоплений.
+            {seed?.kind === 'review' && seed.inputs.money_basis === 'future'
+              ? 'Прежняя цель была в будущих рублях. Укажите подходящую сумму в сегодняшних рублях.'
+              : 'Выберите размер личной пенсии и срок выплат из своих накоплений.'}
           </p>
         )}
         {step === 'savings' && (
@@ -385,12 +428,22 @@ export function Onboarding({
       </header>
       {step === 'result' && result && payoutMonths !== null ? (
         <>
+          <SaveGoalPanel
+            state={saveState}
+            onLogin={signInForSave}
+            onAccount={onAccount}
+            onClose={closeSave}
+            onRetry={requestSave}
+            onReview={() => {
+              edit('goal');
+            }}
+          />
           <Result
             answers={answers}
             result={result}
             onGuide={onGuide}
             onTryRequiredContribution={
-              canTryRequiredContribution && !saveOpen
+              canTryRequiredContribution && !saveBlocked
                 ? () => {
                     edit('savings', 'contribution');
                     change('contribution', requiredContribution);
@@ -398,16 +451,16 @@ export function Onboarding({
                 : null
             }
             actions={
-              !saveOpen && (
+              !saveBlocked && (
                 <div className="result-actions">
                   {hasShortfall ? (
                     <>
                       {changeFundsAction}
-                      {saveAction}
+                      {saveState.kind === 'idle' && saveAction}
                     </>
                   ) : (
                     <>
-                      {saveAction}
+                      {saveState.kind === 'idle' && saveAction}
                       {changeFundsAction}
                     </>
                   )}
@@ -423,25 +476,6 @@ export function Onboarding({
                 </div>
               )
             }
-          />
-          <SaveGoalPanel
-            key={session?.user?.username ?? ''}
-            open={saveOpen}
-            session={session}
-            sessionCheckFailed={sessionCheckFailed}
-            onLogin={onLogin}
-            onAccount={onAccount}
-            onClose={closeSave}
-            keyForGoal={keyForGoal}
-            finishSave={finish}
-            target={{
-              monthly_income: answers.target,
-              money_basis: 'today',
-              payout_start: `${answers.start}-01`,
-              payout_months: payoutMonths,
-              initial_capital: answers.savings,
-              monthly_contribution: answers.contribution,
-            }}
           />
         </>
       ) : (
@@ -484,4 +518,18 @@ export function Onboarding({
       )}
     </section>
   );
+}
+
+function savePayload(answers: Answers, months: number, preview: OnboardingPreview): GoalSaveInput {
+  return {
+    monthly_income: answers.target,
+    money_basis: 'today',
+    payout_start: `${answers.start}-01`,
+    payout_months: months,
+    initial_capital: answers.savings,
+    monthly_contribution: answers.contribution,
+    as_of: preview.as_of,
+    estimate_version: preview.estimate_version,
+    inflation_scenario: preview.inflation_scenario ?? null,
+  };
 }

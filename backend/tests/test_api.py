@@ -1,17 +1,28 @@
-from datetime import UTC, datetime, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+from threading import Barrier
 from unittest.mock import patch
 from urllib.parse import quote
 from uuid import uuid4
 
 import pytest
 from django.contrib.auth.models import User
-from django.db import OperationalError
+from django.db import (
+    IntegrityError,
+    OperationalError,
+    connection,
+    transaction,
+)
 from django.test import Client
-from django.utils import timezone
 
-from pension.models import Goal
+from pension.models import Goal, GoalRevision
 
 pytestmark = pytest.mark.django_db
+
+GOAL_URL = "/api/v1/goal"
+PREVIEW_URL = "/api/v1/onboarding/preview"
+EVALUATION_TIME = datetime(2026, 12, 31, 23, 59, tzinfo=UTC)
+LATER_MONTH = datetime(2027, 1, 1, 0, 1, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -23,27 +34,24 @@ def user():
 def client(user):
     client = Client(enforce_csrf_checks=True)
     client.get("/api/auth/session")
-    response = client.post(
-        "/api/auth/login",
-        {"username": "owner", "password": "test-password-strong"},
-        content_type="application/json",
-        HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value,
+    response = post(
+        client, "/api/auth/login", {"username": "owner", "password": "test-password-strong"}
     )
     assert response.status_code == 200
     return client
 
 
 def payload(**changes):
-    data = {
-        "monthly_income": "30000.00",
+    return {
+        "monthly_income": "10000.00",
         "money_basis": "today",
-        "payout_start": timezone.now().date().replace(day=1).isoformat(),
-        "payout_months": 120,
+        "payout_start": "2027-12-01",
+        "payout_months": 12,
         "initial_capital": "0.00",
         "monthly_contribution": "8000.00",
-        "risk_notes": "Риск требует уточнения",
-    }
-    return data | changes
+        "as_of": "2026-12-01",
+        "estimate_version": "fixed-nominal-v1",
+    } | changes
 
 
 def post(client, url, data, **headers):
@@ -56,9 +64,26 @@ def post(client, url, data, **headers):
     )
 
 
+def put(client, data, key=None, at=EVALUATION_TIME, **headers):
+    with patch("pension.goals.current_time", return_value=at):
+        return client.put(
+            GOAL_URL,
+            data,
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value,
+            HTTP_IDEMPOTENCY_KEY=str(key or uuid4()),
+            **headers,
+        )
+
+
+def get(client, at=EVALUATION_TIME, **headers):
+    with patch("pension.goals.current_time", return_value=at):
+        return client.get(GOAL_URL, **headers)
+
+
 def test_auth_and_csrf_boundaries(user):
     anonymous = Client(enforce_csrf_checks=True)
-    assert anonymous.get("/api/v1/goals").status_code == 401
+    assert anonymous.get(GOAL_URL).status_code == 401
     assert (
         anonymous.post(
             "/api/auth/login",
@@ -68,160 +93,283 @@ def test_auth_and_csrf_boundaries(user):
         == 403
     )
     assert anonymous.get("/api/auth/session").json() == {"user": None}
+    assert put(anonymous, payload()).status_code == 401
     assert (
         post(anonymous, "/api/auth/login", {"username": "owner", "password": "wrong"}).status_code
         == 401
     )
 
 
-def test_save_reload_confirm_is_idempotent(client, user):
-    response = post(client, "/api/v1/goals", payload())
-    assert response.status_code == 201, response.content
-    goal = response.json()
-    assert goal["confirmed_at"] is None
-    assert goal["monthly_income"] == "30000.00"
-    assert "owner" not in goal
-    assert Goal.objects.get(id=goal["id"]).owner == user
-    assert client.get("/api/v1/goals").json()["items"][0] == goal
-    url = f"/api/v1/goals/{goal['id']}/confirm"
-    first = post(client, url, {"confirmed": True})
-    assert first.status_code == 200
-    assert first.json()["confirmed_at"] is not None
-    assert post(client, url, {"confirmed": True}).json() == first.json()
-    assert Goal.objects.count() == 1
-    assert client.get("/api/v1/goals")["Cache-Control"] == "no-store, private"
+@pytest.mark.parametrize(
+    ("scenario", "payout", "required"),
+    [(None, "8000.00", "10000.00"), ("cbr-2026-12-18", "7832.33", "10214.07")],
+)
+def test_empty_account_and_save_return_matching_preview_without_budget(
+    client, user, scenario, payout, required
+):
+    empty = get(client)
+    assert empty.json() == {"plan": None, "legacy_inputs": []}
+    assert empty["Cache-Control"] == "no-store, private"
+    assert not Goal.objects.exists()
 
-
-def test_retry_creating_goal_keeps_one_draft_and_cannot_change_its_parameters(client, user):
-    headers = {"HTTP_IDEMPOTENCY_KEY": str(uuid4())}
-    first = post(client, "/api/v1/goals", payload(), **headers)
-    retry = post(client, "/api/v1/goals", payload(monthly_income="30000"), **headers)
-    assert first.status_code == retry.status_code == 201
-    assert retry.json() == first.json()
-    conflict = post(client, "/api/v1/goals", payload(monthly_income="31000"), **headers)
-    assert conflict.status_code == 409
-    assert Goal.objects.filter(owner=user).count() == 1
-    assert client.get("/api/v1/goals").json()["items"] == [first.json()]
-
-
-def test_idempotency_scope_is_per_owner(client, user):
-    headers = {"HTTP_IDEMPOTENCY_KEY": str(uuid4())}
-    first = post(client, "/api/v1/goals", payload(), **headers)
-    other = User.objects.create_user(username="other")
-    client.force_login(other)
-    second = post(client, "/api/v1/goals", payload(), **headers)
-    assert first.status_code == second.status_code == 201
-    assert first.json()["id"] != second.json()["id"]
-    assert Goal.objects.get(id=first.json()["id"]).owner == user
-    assert Goal.objects.get(id=second.json()["id"]).owner == other
-    assert client.get("/api/v1/goals").json()["items"] == [second.json()]
-
-
-def test_invalid_idempotency_key_does_not_create_draft(client):
-    response = post(client, "/api/v1/goals", payload(), HTTP_IDEMPOTENCY_KEY="not-a-uuid")
-    assert response.status_code == 422
-    assert Goal.objects.count() == 0
-
-
-def test_retry_existing_goal_after_payout_month_preserves_confirmation(client):
-    headers = {"HTTP_IDEMPOTENCY_KEY": str(uuid4())}
-    data = payload(payout_start="2020-01-01")
-    before = datetime(2020, 1, 31, 23, 59, tzinfo=UTC)
-    after = datetime(2020, 2, 1, 0, 1, tzinfo=UTC)
-    with patch("pension.api.timezone.now", return_value=before):
-        created = post(client, "/api/v1/goals", data, **headers)
-        assert created.status_code == 201
-        url = f"/api/v1/goals/{created.json()['id']}/confirm"
-        confirmed = post(client, url, {"confirmed": True})
-        assert confirmed.status_code == 200
-    with patch("pension.api.timezone.now", return_value=after):
-        replay = post(client, "/api/v1/goals", data, **headers)
-        assert replay.status_code == 201
-        assert replay.json() == confirmed.json()
-        assert post(client, url, {"confirmed": True}).json() == confirmed.json()
-        assert post(client, "/api/v1/goals", data).status_code == 422
-        assert (
-            post(client, "/api/v1/goals", data, HTTP_IDEMPOTENCY_KEY=str(uuid4())).status_code
-            == 422
+    data = payload(inflation_scenario=scenario)
+    guest_inputs = {
+        k: v for k, v in data.items() if k not in ("money_basis", "as_of", "estimate_version")
+    }
+    with patch("pension.api.timezone.now", return_value=EVALUATION_TIME):
+        preview = post(
+            client,
+            PREVIEW_URL,
+            guest_inputs
+            | {"confirmed": True, "take_home_income": "12000", "monthly_expenses": "4000"},
         )
-    assert Goal.objects.count() == 1
+    assert preview.status_code == 200, preview.content
+    assert preview.json()["monthly_budget"] == "8000.00"
+
+    key = uuid4()
+    response = put(client, data, key)
+    assert response.status_code == 200, response.content
+    saved = response.json()
+    assert saved["estimate"] == preview.json() | {"monthly_budget": None}
+    assert saved["estimate"]["projected_monthly_income"] == payout
+    assert saved["estimate"]["required_monthly_contribution"] == required
+    assert saved["estimate"]["inflation_scenario"] == scenario
+    assert saved["inputs"] == {
+        name: value
+        for name, value in data.items()
+        if name not in ("inflation_scenario", "as_of", "estimate_version")
+    }
+    assert saved["status"] == "shortfall"
+    assert saved["next_step"] == "check_required_contribution"
+    assert saved["next_contribution_month"] == "2026-12-01"
+    assert "owner" not in saved
+    assert Goal.objects.get(id=saved["id"]).owner == user
+    assert get(client).json() == {"plan": saved, "legacy_inputs": []}
+    changed_scenario = "cbr-2026-12-18" if scenario is None else None
+    conflict = put(client, data | {"inflation_scenario": changed_scenario}, key)
+    assert conflict.status_code == 409
+    assert conflict.json()["code"] == "idempotency_conflict"
 
 
-def test_stale_tab_does_not_read_or_write_under_the_active_account(client):
-    current_account = User.objects.create_user(username="Участник")
-    goal = Goal.objects.create(owner=current_account, **payload())
-    client.force_login(current_account)
-    stale = {"HTTP_X_EXPECTED_ACCOUNT": "owner"}
-    assert client.get("/api/v1/goals", **stale).status_code == 401
-    assert post(client, "/api/v1/goals", payload(), **stale).status_code == 401
-    confirm_url = f"/api/v1/goals/{goal.id}/confirm"
-    assert post(client, confirm_url, {"confirmed": True}, **stale).status_code == 401
-    goal.refresh_from_db()
-    assert goal.confirmed_at is None
+def test_recalculation_updates_one_goal_and_retry_does_not_restore_old_estimate(client):
+    key = uuid4()
+    first = put(client, payload(), key)
+    assert first.status_code == 200
+    retry = put(client, payload(monthly_income="10000"), key)
+    assert retry.json() == first.json()
+    conflict = put(client, payload(monthly_income="11000"), key)
+    assert conflict.status_code == 409
+    assert conflict.json()["code"] == "idempotency_conflict"
+
+    updated = put(client, payload(monthly_contribution="10000.00"))
+    assert updated.status_code == 200
+    assert updated.json()["id"] == first.json()["id"]
+    assert updated.json()["status"] == "covered"
+    assert updated.json()["next_step"] == "follow_plan"
     assert Goal.objects.count() == 1
-    active = {"HTTP_X_EXPECTED_ACCOUNT": quote(current_account.username)}
-    assert client.get("/api/v1/goals", **active).json()["items"][0]["id"] == str(goal.id)
-    assert post(client, confirm_url, {"confirmed": True}, **active).status_code == 200
+    assert GoalRevision.objects.count() == 2
+
+    assert put(client, payload(), key).json() == first.json()
+    assert get(client).json()["plan"] == updated.json()
+
+
+def test_old_estimate_stays_unchanged_and_unsaved_old_preview_requires_recalculation(client):
+    key = uuid4()
+    saved = put(client, payload(), key)
+    assert saved.status_code == 200
+    current = get(client, at=LATER_MONTH).json()["plan"]
+    assert current == saved.json() | {
+        "status": "update_needed",
+        "next_step": "review_inputs",
+        "next_contribution_month": None,
+    }
+    assert put(client, payload(), key, at=LATER_MONTH).json() == current
+
+    outdated_date = put(client, payload(), at=LATER_MONTH)
+    outdated_version = put(client, payload(estimate_version="retired-preview"))
+    assert outdated_date.status_code == outdated_version.status_code == 409
+    assert outdated_date.json()["code"] == outdated_version.json()["code"] == "stale_estimate"
+    assert GoalRevision.objects.count() == 1
+
+
+def test_stored_baseline_remains_readable_and_does_not_replace_current_calculation(client, user):
+    old_inputs = payload(
+        payout_start="2026-12-01",
+        payout_months=1,
+        initial_capital="10000.00",
+        monthly_contribution="0.00",
+        estimate_version="baseline-v1",
+    )
+    old_estimate = {
+        "monthly_budget": None,
+        "as_of": "2026-12-01",
+        "estimate_version": "baseline-v1",
+        "months_to_payout": 0,
+        "projected_capital": "10000.00",
+        "projected_monthly_income": "10000.00",
+        "required_capital": "10000.00",
+        "required_monthly_contribution": "0.00",
+        "capital_shortfall": "0.00",
+        "monthly_income_shortfall": "0.00",
+        "capital_progress_percent": 100,
+        "money_path": {
+            "total_contributions": "0.00",
+            "total_payouts": "10000.00",
+            "remaining_capital": "0.00",
+            "points": [
+                {
+                    "at": "2026-12-01",
+                    "months_elapsed": 0,
+                    "capital": "10000.00",
+                    "contributed": "0.00",
+                    "paid": "0.00",
+                    "capital_height_bps": 10000,
+                },
+                {
+                    "at": "2027-01-01",
+                    "months_elapsed": 1,
+                    "capital": "0.00",
+                    "contributed": "0.00",
+                    "paid": "10000.00",
+                    "capital_height_bps": 0,
+                },
+            ],
+        },
+    }
+    key = uuid4()
+    goal = Goal.objects.create(owner=user)
+    revision = goal.revisions.create(
+        **{k: v for k, v in old_inputs.items() if k not in ("as_of", "estimate_version")},
+        estimate=old_estimate,
+        confirmed_at=EVALUATION_TIME,
+        idempotency_key=key,
+    )
+    goal.active_revision = revision
+    goal.save(update_fields=["active_revision"])
+
+    response = get(client)
+    assert response.status_code == 200
+    old_plan = response.json()["plan"]
+    assert old_plan["estimate"] == old_estimate | {
+        "annual_inflation_percent": None,
+        "inflation_scenario": None,
+    }
+    assert old_plan["status"] == "update_needed"
+    assert old_plan["next_step"] == "review_inputs"
+    assert old_plan["next_contribution_month"] is None
+    stale = put(client, old_inputs)
+    assert stale.status_code == 409
+    assert stale.json()["code"] == "stale_estimate"
+
+    updated = put(client, payload(inflation_scenario="cbr-2026-12-18"))
+    assert updated.status_code == 200
+    assert updated.json()["id"] == old_plan["id"]
+    replay = put(client, old_inputs, key)
+    assert replay.status_code == 200
+    assert replay.json() == old_plan
+    assert get(client).json()["plan"] == updated.json()
+    revision.refresh_from_db()
+    assert revision.estimate == old_estimate
+
+
+def test_immediate_payout_shortfall_recommends_review_without_a_planned_contribution(client):
+    response = put(client, payload(payout_start="2026-12-01", initial_capital="60000.00"))
+    assert response.status_code == 200
+    assert response.json()["estimate"]["projected_monthly_income"] == "5000.00"
+    assert response.json()["status"] == "shortfall"
+    assert response.json()["next_step"] == "review_inputs"
+    assert response.json()["next_contribution_month"] is None
 
 
 def test_session_mutations_require_csrf_and_reject_foreign_origin(client):
-    assert (
-        client.post("/api/v1/goals", payload(), content_type="application/json").status_code == 403
-    )
-    assert client.post("/api/auth/logout", content_type="application/json").status_code == 403
-    response = client.post(
-        "/api/v1/goals",
-        payload(),
-        content_type="application/json",
-        HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value,
-        HTTP_ORIGIN="https://attacker.invalid",
-    )
+    response = client.put(GOAL_URL, payload(), content_type="application/json")
     assert response.status_code == 403
-    assert Goal.objects.count() == 0
+    assert response.json()["message"]
+    assert client.post("/api/auth/logout", content_type="application/json").status_code == 403
+    assert put(client, payload(), HTTP_ORIGIN="https://attacker.invalid").status_code == 403
+    assert not Goal.objects.exists()
 
 
-def test_no_cross_user_read_or_confirmation(client):
-    other = User.objects.create_user(username="other")
-    goal = Goal.objects.create(owner=other, **payload())
-    assert client.get("/api/v1/goals").json()["items"] == []
-    response = post(client, f"/api/v1/goals/{goal.id}/confirm", {"confirmed": True})
-    assert response.status_code == 404
-    assert response.json() == {"message": "Цель не найдена."}
-    goal.refresh_from_db()
-    assert goal.confirmed_at is None
+def test_plan_access_and_idempotency_scope_follow_owner(client, user):
+    key = uuid4()
+    first = put(client, payload(), key)
+    assert first.status_code == 200
+
+    other = User.objects.create_user(username="Участник")
+    client.force_login(other)
+    stale = {"HTTP_X_EXPECTED_ACCOUNT": user.username}
+    assert get(client, **stale).status_code == 401
+    assert put(client, payload(), key, **stale).status_code == 401
+    assert Goal.objects.count() == 1
+    active = {"HTTP_X_EXPECTED_ACCOUNT": quote(other.username)}
+    assert get(client, **active).json() == {"plan": None, "legacy_inputs": []}
+
+    second = put(client, payload(monthly_contribution="10000.00"), key, **active)
+    assert second.status_code == 200
+    assert first.json()["id"] != second.json()["id"]
+    assert get(client, **active).json()["plan"] == second.json()
+
+    client.force_login(user)
+    assert get(client).json()["plan"] == first.json()
 
 
-def test_confirmation_session_and_csrf_errors_use_the_same_format(client, user):
-    goal = Goal.objects.create(owner=user, **payload())
-    url = f"/api/v1/goals/{goal.id}/confirm"
-    anonymous = Client(enforce_csrf_checks=True)
-    anonymous.get("/api/auth/session")
-    unauthenticated = post(anonymous, url, {"confirmed": True})
-    assert unauthenticated.status_code == 401
-    assert unauthenticated.json() == {"message": "Войдите, чтобы подтвердить цель."}
+def test_legacy_rows_are_preserved_for_owner_without_an_invented_saved_result(client, user):
+    goal = Goal.objects.create(owner=user)
+    revision = GoalRevision.objects.create(
+        goal=goal,
+        monthly_income="12000",
+        money_basis="future",
+        payout_start="2025-01-01",
+        payout_months=12,
+        initial_capital="1500",
+        monthly_contribution="1200",
+        risk_notes="Архив",
+    )
+    Goal.objects.create(owner=User.objects.create_user(username="other"))
+    result = get(client).json()
+    assert result["plan"] is None
+    assert result["legacy_inputs"][0]["id"] == str(revision.id)
+    assert result["legacy_inputs"][0]["inputs"]["payout_start"] == "2025-01-01"
+    assert result["legacy_inputs"][0]["inputs"]["money_basis"] == "future"
+    assert result["legacy_inputs"][0]["inputs"]["risk_notes"] == "Архив"
+    assert result["legacy_inputs"][0]["confirmed_at"] is None
+    assert put(client, payload()).json()["id"] == str(goal.id)
+    assert GoalRevision.objects.filter(id=revision.id, estimate__isnull=True).exists()
 
-    forbidden = client.post(url, {"confirmed": True}, content_type="application/json")
-    assert forbidden.status_code == 403
-    assert forbidden.json() == {
-        "message": "Сессия устарела. Обновите страницу и повторите действие."
-    }
-    goal.refresh_from_db()
-    assert goal.confirmed_at is None
+
+def test_database_enforces_one_goal_per_owner(user):
+    Goal.objects.create(owner=user)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Goal.objects.create(owner=user)
 
 
-@pytest.mark.parametrize("body", ['{"confirmed":', " " * 65_537])
-def test_confirmation_unreadable_body_error(client, body):
-    url = "/api/v1/goals/458c033e-b792-45d0-aaf3-23916e814d96/confirm"
-    response = post(client, url, body)
+def test_failure_creating_first_revision_rolls_back_goal(client):
+    with (
+        patch.object(GoalRevision, "save", side_effect=OperationalError("test failure")),
+        pytest.raises(OperationalError),
+    ):
+        put(client, payload())
+    assert not Goal.objects.exists()
+
+
+def test_failure_activating_revision_leaves_previous_plan(client):
+    saved = put(client, payload())
+    assert saved.status_code == 200
+    with (
+        patch.object(Goal, "save", side_effect=OperationalError("test failure")),
+        pytest.raises(OperationalError),
+    ):
+        put(client, payload(monthly_contribution="10000.00"))
+    assert GoalRevision.objects.count() == 1
+    assert get(client).json()["plan"] == saved.json()
+
+
+@pytest.mark.parametrize("body", ['{"monthly_income":', " " * 65_537])
+def test_unreadable_body_error(client, body):
+    response = put(client, body)
     assert response.status_code == 400
     assert response.json() == {"message": "Не удалось прочитать JSON запроса."}
     assert response["Cache-Control"] == "no-store, private"
-
-
-def test_confirmation_invalid_id_error(client):
-    response = post(client, "/api/v1/goals/incorrect-id/confirm", {"confirmed": True})
-    assert response.status_code == 422
-    assert response.json() == {"message": "Проверьте UUID цели и передайте только confirmed: true."}
 
 
 @pytest.mark.parametrize(
@@ -237,37 +385,81 @@ def test_confirmation_invalid_id_error(client):
         {"payout_months": True},
         {"payout_months": 0},
         {"payout_months": 1201},
-        {"money_basis": "invented"},
-        {"risk_notes": "   "},
+        {"money_basis": "future"},
         {"owner_id": 1},
-        {"confirmed_at": "2030-01-01"},
+        {"monthly_budget": "8000.00"},
         {"payout_start": "2000-01-01"},
         {"payout_start": "2090-02-02"},
+        {"as_of": "2026-12-02"},
+        {"inflation_scenario": "unknown"},
     ],
 )
 def test_input_validation(client, changes):
-    response = post(client, "/api/v1/goals", payload(**changes))
+    response = put(client, payload(**changes))
     assert response.status_code == 422, response.content
-    assert Goal.objects.count() == 0
+    assert not Goal.objects.exists()
 
 
-@pytest.mark.parametrize("confirmation", [False, 1, "true"])
-def test_confirmation_must_be_explicit_and_not_expired(client, user, confirmation):
-    goal = Goal.objects.create(owner=user, **payload())
-    url = f"/api/v1/goals/{goal.id}/confirm"
-    invalid = post(client, url, {"confirmed": confirmation})
-    assert invalid.status_code == 422
-    assert invalid.json() == {"message": "Проверьте UUID цели и передайте только confirmed: true."}
-    goal.payout_start = timezone.now().date().replace(day=1) - timedelta(days=1)
-    goal.save()
-    expired = post(client, url, {"confirmed": True})
-    assert expired.status_code == 409
-    assert expired.json() == {"message": "Дата цели устарела. Создайте новый черновик."}
+def test_missing_or_invalid_idempotency_key_does_not_save(client):
+    missing = client.put(
+        GOAL_URL,
+        payload(),
+        content_type="application/json",
+        HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value,
+    )
+    assert missing.status_code == 422
+    assert put(client, payload(), key="not-a-uuid").status_code == 422
+    assert not Goal.objects.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("shared_key", [False, True])
+def test_postgresql_simultaneous_first_saves_create_one_goal(user, shared_key):
+    if connection.vendor != "postgresql":
+        pytest.skip("Concurrent first save requires PostgreSQL row locks")
+    sessions = [Client(enforce_csrf_checks=True) for _ in range(2)]
+    for session in sessions:
+        session.force_login(user)
+        session.get("/api/auth/session")
+    keys = [uuid4(), uuid4()]
+    if shared_key:
+        keys[1] = keys[0]
+    barrier = Barrier(2, timeout=10)
+    data = payload(monthly_contribution="8000.00")
+
+    def concurrent_save(index):
+        try:
+            session = sessions[index]
+            request_data = (
+                data if index == 0 or shared_key else data | {"monthly_contribution": "9000.00"}
+            )
+            barrier.wait()
+            # Patch the common clock outside worker threads.
+            return session.put(
+                GOAL_URL,
+                request_data,
+                content_type="application/json",
+                HTTP_X_CSRFTOKEN=session.cookies["csrftoken"].value,
+                HTTP_IDEMPOTENCY_KEY=str(keys[index]),
+            )
+        finally:
+            connection.close()
+
+    with (
+        patch("pension.goals.current_time", return_value=EVALUATION_TIME),
+        ThreadPoolExecutor(max_workers=2) as pool,
+    ):
+        first, second = pool.map(concurrent_save, range(2))
+    assert first.status_code == second.status_code == 200
+    assert first.json()["id"] == second.json()["id"]
+    assert Goal.objects.count() == 1
+    assert GoalRevision.objects.count() == (1 if shared_key else 2)
+    assert get(sessions[0]).json()["plan"] in (first.json(), second.json())
 
 
 def test_logout_revokes_session(client):
     assert post(client, "/api/auth/logout", {}).status_code == 200
-    assert client.get("/api/v1/goals").status_code == 401
+    assert client.get(GOAL_URL).status_code == 401
 
 
 def test_login_lockout_after_five_failures(user):
@@ -307,12 +499,3 @@ def test_health_and_readiness():
         response = client.get("/health/ready")
     assert response.status_code == 503
     assert "private info" not in response.content.decode()
-
-
-def test_list_is_bounded_and_offset_validated(client, user):
-    Goal.objects.bulk_create([Goal(owner=user, **payload()) for _ in range(51)])
-    first = client.get("/api/v1/goals").json()
-    assert len(first["items"]) == 50
-    assert first["has_more"] is True
-    assert len(client.get("/api/v1/goals?offset=50").json()["items"]) == 1
-    assert client.get("/api/v1/goals?offset=-1").status_code == 422

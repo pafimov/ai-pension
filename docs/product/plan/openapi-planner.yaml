@@ -2,9 +2,9 @@ openapi: 3.1.0
 info:
   title: Планировщик и локальное демо. Проект API
   version: 0.1.0-draft
-  description: Черновик операций хранения плана и учебного журнала для этапов 2 и 3. Гостевой запрос календаря
-    сохранён как учебный эталон. Контракт деталей готового портфеля определяется в карточке 4.4a.
-    Действующие операции опубликованы в contracts/openapi.json.
+  description: Черновик истории, вариантов, ручных записей и учебного журнала для этапов 2 и 3. Операции кабинета
+    относятся к единственной цели владельца из сессии. Действующие GET и PUT /api/v1/goal опубликованы
+    в contracts/openapi.json. Архив гостевого календаря служит учебным эталоном.
 servers:
   - url: /
 paths:
@@ -13,9 +13,14 @@ paths:
       tags:
         - Архив · Учебный календарь
       operationId: calculateScenario
-      summary: Эталон календаря учебной корзины
-      description: Архив проекта гостевого запроса. Примеры показывают состав результата, точные суммы и отказы
-        на фиксированном наборе. В рабочем приложении этот маршрут отсутствует.
+      summary: Посмотреть архивный пример учебного календаря
+      description: >-
+        Архивный маршрут для сверки расчёта на фиксированной учебной корзине. В рабочем API он отсутствует.
+        Примеры запроса содержат идентификатор набора, параметры выплат и накоплений, подтверждение и
+        учебный стресс-сценарий. Архив предусматривает CSRF-cookie и заголовок `X-CSRFToken`.
+
+        Ответ `200` показывает капитал, взнос и два календаря выплат. Примеры `409` объясняют конфликт
+        данных и ограничений, `422` указывает на ошибки полей.
       security:
         - csrfCookie: []
           csrfHeader: []
@@ -204,62 +209,23 @@ paths:
                     kind: skip_coupon
                     issue: DEMO-01
                     event_id: coupon-02
-  /api/v1/plans:
-    post:
-      tags:
-        - 2 · Кабинет
-      operationId: savePlan
-      summary: Сохранить первую версию расчёта
-      description: Пример прежнего контракта для фиксированного сценария. На этапе 2 форма результата и отпечаток
-        уточняются для базовой оценки по ADR-004. Сервер пересчитывает подтверждённые входы. При несовпадении
-        отпечатка нужно новое подтверждение. Бюджетная подсказка и события имитации остаются в своих сценариях.
-      security:
-        - sessionCookie: []
-          csrfCookie: []
-          csrfHeader: []
-      responses:
-        '201':
-          description: Успех
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PlanSaved'
-        '400':
-          $ref: '#/components/responses/E400'
-        '401':
-          $ref: '#/components/responses/E401'
-        '403':
-          $ref: '#/components/responses/E403'
-        '404':
-          $ref: '#/components/responses/E404'
-        '409':
-          $ref: '#/components/responses/E409'
-        '422':
-          $ref: '#/components/responses/E422'
-        '503':
-          $ref: '#/components/responses/E503'
-      parameters:
-        - $ref: '#/components/parameters/Account'
-        - $ref: '#/components/parameters/Key'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SaveRequest'
-  /api/v1/goals/{goal_id}/overview:
+  /api/v1/goal/overview:
     get:
       tags:
         - 2 · Кабинет
       operationId: getPlanOverview
-      summary: Открыть сводку и историю
-      description: Старая цель возвращает goal_only без выбора и вымышленных сумм. История отсортирована от
-        новых записей к старым.
+      summary: Получить расширенную сводку и записи пополнений
+      description: >-
+        Проект для кабинета с историей пополнений. Передайте действующую сессию и `X-Expected-Account`. Для
+        следующей страницы передайте `next_cursor` из предыдущего ответа в параметре `cursor`. Ответ `200`
+        содержит выбранную версию, прогнозный капитал, ближайший взнос и записи от новых к старым. Если
+        версия ещё не выбрана, состояние равно `goal_only`. `401` означает, что требуется вход или сменилась
+        учётная запись. `404` означает, что цель недоступна.
       security:
         - sessionCookie: []
       responses:
         '200':
-          description: Успех
+          description: Сводка и страница записей пополнения
           content:
             application/json:
               schema:
@@ -275,7 +241,6 @@ paths:
         '503':
           $ref: '#/components/responses/E503'
       parameters:
-        - $ref: '#/components/parameters/goal_id'
         - $ref: '#/components/parameters/Account'
         - in: query
           name: cursor
@@ -283,18 +248,22 @@ paths:
             type: string
             minLength: 1
             maxLength: 512
-  /api/v1/goals/{goal_id}/versions/{version_id}:
+  /api/v1/goal/versions/{version_id}:
     get:
       tags:
         - 2 · Кабинет
       operationId: getPlanVersion
-      summary: Прочитать расчёт с исходными условиями
-      description: Возвращается именно сохранённая версия этой цели, без обновления снимка.
+      summary: Открыть сохранённую версию плана
+      description: >-
+        Проект для просмотра прежнего расчёта или варианта. Передайте `version_id`, действующую сессию и
+        `X-Expected-Account`. Ответ `200` содержит сохранённые входы, результат и отпечаток снимка. Просмотр
+        оставляет дату оценки и выбранную версию прежними. При отсутствии доступа к версии или её отсутствии
+        сервер возвращает `404`.
       security:
         - sessionCookie: []
       responses:
         '200':
-          description: Успех
+          description: Сохранённая версия расчёта
           content:
             application/json:
               schema:
@@ -310,24 +279,28 @@ paths:
         '503':
           $ref: '#/components/responses/E503'
       parameters:
-        - $ref: '#/components/parameters/goal_id'
         - $ref: '#/components/parameters/version_id'
         - $ref: '#/components/parameters/Account'
-  /api/v1/goals/{goal_id}/contributions:
+  /api/v1/goal/contributions:
     post:
       tags:
         - 2 · Кабинет
       operationId: recordContribution
       summary: Записать или исправить ручное пополнение
-      description: Исправление ссылается на прежнюю запись. Запись не пополняет брокерский счёт. В ответе обновлённая
-        сводка.
+      description: >-
+        Проект учёта фактических пополнений. Передайте дату `recorded_on` и сумму `amount` строкой в рублях.
+        При исправлении добавьте `corrects` с идентификатором прежней записи. Нужны сессия,
+        `X-Expected-Account`, CSRF-cookie и `X-CSRFToken`. Повторяйте запрос с исходным `Idempotency-Key`.
+
+        Ответ `201` содержит обновлённую сводку. Деньги на счёте не перемещаются. `404` означает, что цель
+        или запись недоступна. При `409` проверьте ключ и текущее состояние записи.
       security:
         - sessionCookie: []
           csrfCookie: []
           csrfHeader: []
       responses:
         '201':
-          description: Успех
+          description: Сводка после записи пополнения
           content:
             application/json:
               schema:
@@ -347,7 +320,6 @@ paths:
         '503':
           $ref: '#/components/responses/E503'
       parameters:
-        - $ref: '#/components/parameters/goal_id'
         - $ref: '#/components/parameters/Account'
         - $ref: '#/components/parameters/Key'
       requestBody:
@@ -356,21 +328,30 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ContributionInput'
-  /api/v1/goals/{goal_id}/variants:
+            example:
+              recorded_on: '2027-01-15'
+              amount: '15000.00'
+  /api/v1/goal/variants:
     post:
       tags:
         - 2 · Кабинет
       operationId: comparePlanVariant
-      summary: Создать B и сравнить с A
-      description: Меняется только цель или заданный сервером вариант ставки. Активная версия не меняется.
-        Неприменимая дельта взноса равна null.
+      summary: Сравнить вариант плана с исходной версией
+      description: >-
+        Проект для проверки другого размера цели или ставки. Передайте `parent_id` исходной версии, одно
+        изменённое поле (`monthly_income` или предложенный сервером `accumulation_variant_id`) и `confirmed:
+        true`. Нужны сессия, `X-Expected-Account`, CSRF-cookie, `X-CSRFToken` и `Idempotency-Key`.
+
+        Ответ `201` содержит обе версии и разницы B минус A. Неприменимая разница взноса равна `null`.
+        Текущая версия остаётся активной. `404` означает, что исходная версия недоступна. При `409`
+        проверьте конфликт данных или ключ повтора.
       security:
         - sessionCookie: []
           csrfCookie: []
           csrfHeader: []
       responses:
         '201':
-          description: Успех
+          description: Исходная версия, вариант и денежные разницы
           content:
             application/json:
               schema:
@@ -390,7 +371,6 @@ paths:
         '503':
           $ref: '#/components/responses/E503'
       parameters:
-        - $ref: '#/components/parameters/goal_id'
         - $ref: '#/components/parameters/Account'
         - $ref: '#/components/parameters/Key'
       requestBody:
@@ -399,21 +379,30 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/VariantInput'
-  /api/v1/goals/{goal_id}/selection:
+            example:
+              parent_id: 00000000-0000-4000-8000-000000000011
+              monthly_income: '30000.00'
+              confirmed: true
+  /api/v1/goal/selection:
     post:
       tags:
         - 2 · Кабинет
       operationId: selectPlanVersion
-      summary: Сделать версию активной
-      description: Проверить ревизию после поиска ключа повтора. При конфликте вернуть 409 active_version_conflict
-        и действующую ревизию.
+      summary: Выбрать активную версию плана
+      description: >-
+        Проект для явного выбора расчёта в кабинете. Передайте `version_id`, известную `expected_revision` и
+        `confirmed: true`. Нужны сессия, `X-Expected-Account`, CSRF-cookie, `X-CSRFToken` и
+        `Idempotency-Key`. При повторе сервер сначала проверяет ключ.
+
+        Ответ `200` содержит активную версию и её ревизию. При `409 active_version_conflict` перечитайте
+        активную версию и подтвердите выбор заново. Чужая или отсутствующая версия даёт `404`.
       security:
         - sessionCookie: []
           csrfCookie: []
           csrfHeader: []
       responses:
         '200':
-          description: Успех
+          description: Активная версия и текущая ревизия
           content:
             application/json:
               schema:
@@ -433,7 +422,6 @@ paths:
         '503':
           $ref: '#/components/responses/E503'
       parameters:
-        - $ref: '#/components/parameters/goal_id'
         - $ref: '#/components/parameters/Account'
         - $ref: '#/components/parameters/Key'
       requestBody:
@@ -442,20 +430,30 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/SelectRequest'
+            example:
+              version_id: 00000000-0000-4000-8000-000000000012
+              expected_revision: 2
+              confirmed: true
   /api/v1/demo/attempts:
     post:
       tags:
         - 3 · Изолированное демо
       operationId: startDemoAttempt
-      summary: Открыть новую учебную попытку
-      description: Только учебный профиль. Новый ключ начинает отдельную попытку без удаления чужой истории.
+      summary: Создать отдельную учебную попытку
+      description: >-
+        Проект для учебного профиля. Передайте `dataset_version`, сессию, `X-Expected-Account`, CSRF-cookie,
+        `X-CSRFToken` и `Idempotency-Key`. Новый ключ создаёт отдельную попытку, а точный повтор использует
+        прежний.
+
+        Ответ `201` содержит идентификатор попытки, исходный учебный месяц, баланс и ревизию. `403` означает
+        отказ проверки доступа или CSRF. При `409` проверьте ключ и входные данные.
       security:
         - sessionCookie: []
           csrfCookie: []
           csrfHeader: []
       responses:
         '201':
-          description: Успех
+          description: Начальное состояние учебной попытки
           content:
             application/json:
               schema:
@@ -488,15 +486,17 @@ paths:
       tags:
         - 3 · Изолированное демо
       operationId: getDemoAttempt
-      summary: Открыть журнал и предложение учебной покупки
-      description: После обновления восстановить попытку по её ID. На дату покупки возвращается предложение
-        со всеми расходами либо null и причина недоступности. Ставка выбирается из rate_options. Просмотр ничего
-        не покупает.
+      summary: Открыть журнал и прогноз учебной попытки
+      description: >-
+        Проект для продолжения учебной попытки. Передайте `attempt_id`, сессию и `X-Expected-Account`. Ответ
+        `200` содержит виртуальный месяц, баланс, журнал, прогноз и доступные варианты ставки. На дату
+        покупки сервер показывает состав и расходы. Если предложение недоступно, поле `proposal` равно
+        `null`, причину можно прочитать в `unavailable_reason`. Для недоступной попытки вернётся `404`.
       security:
         - sessionCookie: []
       responses:
         '200':
-          description: Успех
+          description: Учебная попытка с журналом и прогнозом
           content:
             application/json:
               schema:
@@ -519,16 +519,22 @@ paths:
       tags:
         - 3 · Изолированное демо
       operationId: applyDemoEvent
-      summary: Применить одно учебное событие
-      description: Только локальный адаптер. Для buy указать proposal_id из getDemoAttempt и текущую ревизию.
-        Устаревшее предложение даёт 409. Для rate_change выбрать показанную ставку по variant_id.
+      summary: Записать событие в учебную попытку
+      description: >-
+        Проект для локального демо. Укажите `attempt_id`, текущую `expected_revision` и событие в поле
+        `event`. Для учебной покупки возьмите `proposal_id` из журнала и передайте `confirmed: true`. Для
+        изменения ставки выберите показанный `variant_id`. Нужны учебная сессия, `X-Expected-Account`,
+        CSRF-cookie, `X-CSRFToken` и `Idempotency-Key`.
+
+        Ответ `201` содержит ID события, обновлённую попытку и прогноз. При `409` перечитайте состояние,
+        чтобы проверить ревизию или срок предложения. Действие меняет только учебную попытку.
       security:
         - sessionCookie: []
           csrfCookie: []
           csrfHeader: []
       responses:
         '201':
-          description: Успех
+          description: Записанное событие и обновлённый прогноз
           content:
             application/json:
               schema:
@@ -557,6 +563,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/DemoAction'
+            example:
+              expected_revision: 1
+              event:
+                kind: top_up
+                amount: '15000.00'
 components:
   securitySchemes:
     sessionCookie:
@@ -591,12 +602,6 @@ components:
         minLength: 1
         maxLength: 1800
       description: Проверка смены аккаунта во вкладке, владелец определяется по сессии.
-    goal_id:
-      in: path
-      name: goal_id
-      required: true
-      schema:
-        $ref: '#/components/schemas/Id'
     version_id:
       in: path
       name: version_id
@@ -1119,21 +1124,6 @@ components:
           maxLength: 160
       description: Короткий эталон совпадает с JSON этапа 0. Для показа портфеля нужны positions, для сохранения
         версии нужен fingerprint. Их обязательность закрепить при реализации соответствующих карточек.
-    SaveRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - inputs
-        - expected_fingerprint
-      properties:
-        inputs:
-          $ref: '#/components/schemas/ConfirmedPlan'
-        expected_fingerprint:
-          type: string
-          minLength: 1
-          maxLength: 160
-        goal_id:
-          $ref: '#/components/schemas/Id'
     Version:
       type: object
       additionalProperties: false
@@ -1197,17 +1187,6 @@ components:
           minimum: 1
         confirmed:
           $ref: '#/components/schemas/Confirm'
-    PlanSaved:
-      type: object
-      additionalProperties: false
-      required:
-        - version
-        - selection
-      properties:
-        version:
-          $ref: '#/components/schemas/Version'
-        selection:
-          $ref: '#/components/schemas/Selection'
     Contribution:
       type: object
       additionalProperties: false

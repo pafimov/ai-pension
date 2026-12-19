@@ -3,26 +3,14 @@
   "info": {
     "title": "Personal Pension API",
     "version": "0.1.0",
-    "description": ""
+    "description": "Предварительный расчёт личной пенсии и сохранённый план владельца. Сессия и CSRF-cookie выдаются через `GET /api/auth/session`."
   },
   "paths": {
-    "/api/v1/goals": {
+    "/api/v1/goal": {
       "get": {
-        "operationId": "listGoals",
-        "summary": "List Goals",
+        "operationId": "getGoal",
+        "summary": "Открыть свой пенсионный план",
         "parameters": [
-          {
-            "in": "query",
-            "name": "offset",
-            "schema": {
-              "default": 0,
-              "maximum": 100000,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            },
-            "required": false
-          },
           {
             "in": "header",
             "name": "X-Expected-Account",
@@ -36,81 +24,26 @@
                   "type": "null"
                 }
               ],
+              "description": "Имя пользователя, закодированное как компонент URL. При несовпадении с действующей сессией сервер вернёт 401.",
               "title": "X-Expected-Account"
             },
-            "required": false
+            "required": false,
+            "description": "Имя пользователя, закодированное как компонент URL. При несовпадении с действующей сессией сервер вернёт 401."
           }
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Текущее состояние пенсионного плана владельца.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GoalPage"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "SessionAuth": []
-          }
-        ]
-      },
-      "post": {
-        "operationId": "createGoal",
-        "summary": "Create Goal",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Idempotency-Key",
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Idempotency-Key"
-            },
-            "required": false
-          },
-          {
-            "in": "header",
-            "name": "X-Expected-Account",
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 1800,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Expected-Account"
-            },
-            "required": false
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GoalOutput"
+                  "$ref": "#/components/schemas/GoalState"
                 }
               }
             }
           },
-          "409": {
-            "description": "Conflict",
+          "401": {
+            "description": "Сессии нет или она принадлежит другой учётной записи.",
             "content": {
               "application/json": {
                 "schema": {
@@ -120,7 +53,7 @@
             }
           },
           "422": {
-            "description": "Unprocessable Entity",
+            "description": "Проверьте поля и ограничения из списка `detail`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -130,37 +63,28 @@
             }
           }
         },
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GoalInput"
-              }
-            }
-          },
-          "required": true
-        },
+        "description": "Вызывайте при открытии кабинета. Сервер определяет владельца по cookie `sessionid`.\n\n`plan` содержит сохранённую оценку с датой, графиком и ближайшим шагом.\nЕсли оценки ещё нет, вернётся `plan: null`. В `legacy_inputs` могут быть прежние\nпараметры, которые владелец может выбрать и пересчитать.",
         "security": [
           {
             "SessionAuth": []
           }
         ]
-      }
-    },
-    "/api/v1/goals/{goal_id}/confirm": {
-      "post": {
-        "operationId": "confirmGoal",
-        "summary": "Confirm Goal",
+      },
+      "put": {
+        "operationId": "saveGoal",
+        "summary": "Сохранить или обновить свой пенсионный план",
         "parameters": [
           {
-            "in": "path",
-            "name": "goal_id",
+            "in": "header",
+            "name": "Idempotency-Key",
             "schema": {
+              "description": "UUID попытки сохранения. Для повтора с тем же телом используйте тот же ключ.",
               "format": "uuid",
-              "title": "Goal Id",
+              "title": "Idempotency-Key",
               "type": "string"
             },
-            "required": true
+            "required": true,
+            "description": "UUID попытки сохранения. Для повтора с тем же телом используйте тот же ключ."
           },
           {
             "in": "header",
@@ -175,14 +99,17 @@
                   "type": "null"
                 }
               ],
+              "description": "Имя пользователя, закодированное как компонент URL. При несовпадении с действующей сессией сервер вернёт 401.",
               "title": "X-Expected-Account"
             },
-            "required": false
+            "required": false,
+            "description": "Имя пользователя, закодированное как компонент URL. При несовпадении с действующей сессией сервер вернёт 401."
           },
           {
             "in": "header",
             "name": "X-CSRFToken",
             "required": true,
+            "description": "Значение актуальной cookie `csrftoken`.",
             "schema": {
               "type": "string"
             }
@@ -191,6 +118,7 @@
             "in": "cookie",
             "name": "csrftoken",
             "required": true,
+            "description": "Получите через `GET /api/auth/session`. При входе cookie обновляется.",
             "schema": {
               "type": "string"
             }
@@ -198,17 +126,17 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Сохранённая версия и постоянный ID цели.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GoalOutput"
+                  "$ref": "#/components/schemas/SavedPlan"
                 }
               }
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Сервер не смог прочитать JSON запроса.",
             "content": {
               "application/json": {
                 "schema": {
@@ -218,7 +146,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Сессии нет или она принадлежит другой учётной записи.",
             "content": {
               "application/json": {
                 "schema": {
@@ -228,17 +156,7 @@
             }
           },
           "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
+            "description": "CSRF отклонён. Получите актуальную cookie и повторите запрос.",
             "content": {
               "application/json": {
                 "schema": {
@@ -248,31 +166,32 @@
             }
           },
           "409": {
-            "description": "Conflict",
+            "description": "`stale_estimate` требует нового расчёта. `idempotency_conflict` означает, что этим ключом сохранили другие параметры.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/GoalSaveConflict"
                 }
               }
             }
           },
           "422": {
-            "description": "Unprocessable Entity",
+            "description": "Проверьте поля и ограничения из списка `detail`.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/RequestValidationError"
                 }
               }
             }
           }
         },
+        "description": "После расчёта и входа передайте параметры плана, `as_of`,\n`estimate_version` и `inflation_scenario` из ответа `POST /api/v1/onboarding/preview`.\nПередавайте денежные суммы десятичными строками в сегодняшних рублях.\n\nСервер пересчитает оценку, сохранит её вместе с графиком и сделает эту версию\nактивной. При первом сохранении появится цель. При следующих расчётах её ID\nсохраняется. Повтор с тем же ключом и телом возвращает сохранённую версию.",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Confirmation"
+                "$ref": "#/components/schemas/GoalSaveInput"
               }
             }
           },
@@ -288,11 +207,30 @@
     "/api/v1/onboarding/budget": {
       "post": {
         "operationId": "onboardingBudget",
-        "summary": "Onboarding Budget",
-        "parameters": [],
+        "summary": "Проверить свободный бюджет на взнос",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "description": "Значение актуальной cookie `csrftoken`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "csrftoken",
+            "required": true,
+            "description": "Получите через `GET /api/auth/session`. При входе cookie обновляется.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Сумма, которая остаётся в месяц после расходов.",
             "content": {
               "application/json": {
                 "schema": {
@@ -302,7 +240,7 @@
             }
           },
           "403": {
-            "description": "Forbidden",
+            "description": "CSRF отклонён. Получите актуальную cookie и повторите запрос.",
             "content": {
               "application/json": {
                 "schema": {
@@ -312,7 +250,7 @@
             }
           },
           "422": {
-            "description": "Unprocessable Entity",
+            "description": "Проверьте поля и ограничения из списка `detail`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -322,6 +260,7 @@
             }
           }
         },
+        "description": "Используйте для необязательной подсказки при выборе взноса. Передайте доход\nна руки и расходы за месяц десятичными строками в рублях. Вход не требуется.\n\nВ ответе `monthly_budget` содержит остаток. Если расходы равны доходу или больше,\nвернётся `\"0.00\"`. Доход, расходы и результат используются только для этой подсказки.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -337,11 +276,30 @@
     "/api/v1/onboarding/preview": {
       "post": {
         "operationId": "onboardingPreview",
-        "summary": "Onboarding Preview",
-        "parameters": [],
+        "summary": "Рассчитать предварительную пенсию",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "description": "Значение актуальной cookie `csrftoken`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "csrftoken",
+            "required": true,
+            "description": "Получите через `GET /api/auth/session`. При входе cookie обновляется.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Предварительный расчёт и контрольные даты графика.",
             "content": {
               "application/json": {
                 "schema": {
@@ -351,7 +309,7 @@
             }
           },
           "403": {
-            "description": "Forbidden",
+            "description": "CSRF отклонён. Получите актуальную cookie и повторите запрос.",
             "content": {
               "application/json": {
                 "schema": {
@@ -361,7 +319,7 @@
             }
           },
           "422": {
-            "description": "Unprocessable Entity",
+            "description": "Проверьте поля и ограничения из списка `detail`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -371,6 +329,7 @@
             }
           }
         },
+        "description": "После сверки анкеты передайте желаемую выплату, первый месяц и срок выплат,\nнакопления, взнос и `confirmed: true`. Для прямого взноса укажите\n`contribution_mode: \"direct\"`. Для проверки бюджета укажите доход и расходы.\nВход не требуется.\n\nДля оценки фиксированного взноса с инфляцией передайте\n`inflation_scenario: \"cbr-2026-12-18\"`. В ответе будут прогноз выплаты, требуемый\nвзнос, дефицит, точки графика и годовая инфляция для выбранного сценария.\nДля сохранения используйте месяц `as_of`, версию `estimate_version` и сценарий\n`inflation_scenario` из ответа.\nСам расчёт сохраняется отдельным запросом `PUT /api/v1/goal`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -386,40 +345,43 @@
   },
   "components": {
     "schemas": {
-      "GoalOutput": {
+      "GoalState": {
+        "properties": {
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavedPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "legacy_inputs": {
+            "items": {
+              "$ref": "#/components/schemas/LegacyGoalInput"
+            },
+            "title": "Legacy Inputs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plan",
+          "legacy_inputs"
+        ],
+        "title": "GoalState",
+        "type": "object"
+      },
+      "LegacyGoalInput": {
         "properties": {
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
-          "monthly_income": {
-            "title": "Monthly Income",
-            "type": "string"
-          },
-          "money_basis": {
-            "title": "Money Basis",
-            "type": "string"
-          },
-          "payout_start": {
-            "format": "date",
-            "title": "Payout Start",
-            "type": "string"
-          },
-          "payout_months": {
-            "title": "Payout Months",
-            "type": "integer"
-          },
-          "initial_capital": {
-            "title": "Initial Capital",
-            "type": "string"
-          },
-          "monthly_contribution": {
-            "title": "Monthly Contribution",
-            "type": "string"
-          },
-          "risk_notes": {
-            "title": "Risk Notes",
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
             "type": "string"
           },
           "confirmed_at": {
@@ -434,124 +396,24 @@
             ],
             "title": "Confirmed At"
           },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
+          "inputs": {
+            "$ref": "#/components/schemas/LegacyPlanInput"
           }
         },
         "required": [
           "id",
-          "monthly_income",
-          "money_basis",
-          "payout_start",
-          "payout_months",
-          "initial_capital",
-          "monthly_contribution",
-          "risk_notes",
+          "created_at",
           "confirmed_at",
-          "created_at"
+          "inputs"
         ],
-        "title": "GoalOutput",
+        "title": "LegacyGoalInput",
         "type": "object"
       },
-      "GoalPage": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/GoalOutput"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "has_more": {
-            "title": "Has More",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "items",
-          "has_more"
-        ],
-        "title": "GoalPage",
-        "type": "object"
-      },
-      "Error": {
-        "properties": {
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "message"
-        ],
-        "title": "Error",
-        "type": "object"
-      },
-      "RequestValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationIssue"
-            },
-            "title": "Detail",
-            "type": "array"
-          }
-        },
-        "required": [
-          "detail"
-        ],
-        "title": "RequestValidationError",
-        "type": "object"
-      },
-      "ValidationIssue": {
-        "properties": {
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "title": "Loc",
-            "type": "array"
-          },
-          "msg": {
-            "title": "Msg",
-            "type": "string"
-          },
-          "type": {
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationIssue",
-        "type": "object"
-      },
-      "GoalInput": {
-        "additionalProperties": false,
+      "LegacyPlanInput": {
         "properties": {
           "monthly_income": {
             "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
             "title": "Monthly Income",
-            "type": "string"
-          },
-          "money_basis": {
-            "enum": [
-              "today",
-              "future"
-            ],
-            "title": "Money Basis",
             "type": "string"
           },
           "payout_start": {
@@ -575,72 +437,29 @@
             "title": "Monthly Contribution",
             "type": "string"
           },
+          "money_basis": {
+            "enum": [
+              "today",
+              "future"
+            ],
+            "title": "Money Basis",
+            "type": "string"
+          },
           "risk_notes": {
-            "maxLength": 1000,
-            "minLength": 1,
             "title": "Risk Notes",
             "type": "string"
           }
         },
         "required": [
           "monthly_income",
-          "money_basis",
           "payout_start",
           "payout_months",
           "initial_capital",
           "monthly_contribution",
+          "money_basis",
           "risk_notes"
         ],
-        "title": "GoalInput",
-        "type": "object"
-      },
-      "Confirmation": {
-        "additionalProperties": false,
-        "properties": {
-          "confirmed": {
-            "const": true,
-            "title": "Confirmed",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "confirmed"
-        ],
-        "title": "Confirmation",
-        "type": "object"
-      },
-      "OnboardingBudget": {
-        "properties": {
-          "monthly_budget": {
-            "title": "Monthly Budget",
-            "type": "string"
-          }
-        },
-        "required": [
-          "monthly_budget"
-        ],
-        "title": "OnboardingBudget",
-        "type": "object"
-      },
-      "OnboardingBudgetInput": {
-        "additionalProperties": false,
-        "properties": {
-          "take_home_income": {
-            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
-            "title": "Take Home Income",
-            "type": "string"
-          },
-          "monthly_expenses": {
-            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
-            "title": "Monthly Expenses",
-            "type": "string"
-          }
-        },
-        "required": [
-          "take_home_income",
-          "monthly_expenses"
-        ],
-        "title": "OnboardingBudgetInput",
+        "title": "LegacyPlanInput",
         "type": "object"
       },
       "MoneyPath": {
@@ -733,8 +552,17 @@
             "title": "Monthly Budget"
           },
           "as_of": {
+            "description": "Первый день месяца оценки",
             "format": "date",
             "title": "As Of",
+            "type": "string"
+          },
+          "estimate_version": {
+            "enum": [
+              "baseline-v1",
+              "fixed-nominal-v1"
+            ],
+            "title": "Estimate Version",
             "type": "string"
           },
           "months_to_payout": {
@@ -806,6 +634,7 @@
         "required": [
           "monthly_budget",
           "as_of",
+          "estimate_version",
           "months_to_payout",
           "projected_capital",
           "projected_monthly_income",
@@ -819,14 +648,8 @@
         "title": "OnboardingPreview",
         "type": "object"
       },
-      "OnboardingPreviewInput": {
-        "additionalProperties": false,
+      "PlanInput": {
         "properties": {
-          "confirmed": {
-            "const": true,
-            "title": "Confirmed",
-            "type": "boolean"
-          },
           "monthly_income": {
             "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
             "title": "Monthly Income",
@@ -852,6 +675,345 @@
             "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
             "title": "Monthly Contribution",
             "type": "string"
+          },
+          "money_basis": {
+            "const": "today",
+            "title": "Money Basis",
+            "type": "string"
+          }
+        },
+        "required": [
+          "monthly_income",
+          "payout_start",
+          "payout_months",
+          "initial_capital",
+          "monthly_contribution",
+          "money_basis"
+        ],
+        "title": "PlanInput",
+        "type": "object"
+      },
+      "SavedPlan": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/PlanInput"
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/OnboardingPreview"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "covered",
+              "shortfall",
+              "update_needed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "next_step": {
+            "enum": [
+              "check_required_contribution",
+              "follow_plan",
+              "review_inputs"
+            ],
+            "title": "Next Step",
+            "type": "string"
+          },
+          "next_contribution_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Contribution Month"
+          }
+        },
+        "required": [
+          "id",
+          "inputs",
+          "estimate",
+          "saved_at",
+          "status",
+          "next_step",
+          "next_contribution_month"
+        ],
+        "title": "SavedPlan",
+        "type": "object"
+      },
+      "Error": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "Error",
+        "type": "object"
+      },
+      "RequestValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationIssue"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "RequestValidationError",
+        "type": "object"
+      },
+      "ValidationIssue": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Loc",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Msg",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationIssue",
+        "type": "object"
+      },
+      "GoalSaveConflict": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "code": {
+            "enum": [
+              "stale_estimate",
+              "idempotency_conflict"
+            ],
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "code"
+        ],
+        "title": "GoalSaveConflict",
+        "type": "object"
+      },
+      "GoalSaveInput": {
+        "additionalProperties": false,
+        "example": {
+          "as_of": "2027-01-01",
+          "estimate_version": "fixed-nominal-v1",
+          "inflation_scenario": "cbr-2026-12-18",
+          "initial_capital": "500000.00",
+          "money_basis": "today",
+          "monthly_contribution": "15000.00",
+          "monthly_income": "30000.00",
+          "payout_months": 240,
+          "payout_start": "2052-01-01"
+        },
+        "properties": {
+          "monthly_income": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "title": "Monthly Income",
+            "type": "string"
+          },
+          "payout_start": {
+            "format": "date",
+            "title": "Payout Start",
+            "type": "string"
+          },
+          "payout_months": {
+            "maximum": 1200,
+            "minimum": 1,
+            "title": "Payout Months",
+            "type": "integer"
+          },
+          "initial_capital": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "title": "Initial Capital",
+            "type": "string"
+          },
+          "monthly_contribution": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "title": "Monthly Contribution",
+            "type": "string"
+          },
+          "inflation_scenario": {
+            "anyOf": [
+              {
+                "const": "cbr-2026-12-18",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inflation Scenario"
+          },
+          "money_basis": {
+            "const": "today",
+            "title": "Money Basis",
+            "type": "string"
+          },
+          "as_of": {
+            "description": "Месяц с экрана расчёта",
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "estimate_version": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Estimate Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "monthly_income",
+          "payout_start",
+          "payout_months",
+          "initial_capital",
+          "monthly_contribution",
+          "money_basis",
+          "as_of",
+          "estimate_version"
+        ],
+        "title": "GoalSaveInput",
+        "type": "object"
+      },
+      "OnboardingBudget": {
+        "properties": {
+          "monthly_budget": {
+            "title": "Monthly Budget",
+            "type": "string"
+          }
+        },
+        "required": [
+          "monthly_budget"
+        ],
+        "title": "OnboardingBudget",
+        "type": "object"
+      },
+      "OnboardingBudgetInput": {
+        "additionalProperties": false,
+        "example": {
+          "monthly_expenses": "85000.00",
+          "take_home_income": "100000.00"
+        },
+        "properties": {
+          "take_home_income": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "title": "Take Home Income",
+            "type": "string"
+          },
+          "monthly_expenses": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "title": "Monthly Expenses",
+            "type": "string"
+          }
+        },
+        "required": [
+          "take_home_income",
+          "monthly_expenses"
+        ],
+        "title": "OnboardingBudgetInput",
+        "type": "object"
+      },
+      "OnboardingPreviewInput": {
+        "additionalProperties": false,
+        "example": {
+          "confirmed": true,
+          "contribution_mode": "direct",
+          "inflation_scenario": "cbr-2026-12-18",
+          "initial_capital": "500000.00",
+          "monthly_contribution": "15000.00",
+          "monthly_income": "30000.00",
+          "payout_months": 240,
+          "payout_start": "2052-01-01"
+        },
+        "properties": {
+          "monthly_income": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "title": "Monthly Income",
+            "type": "string"
+          },
+          "payout_start": {
+            "format": "date",
+            "title": "Payout Start",
+            "type": "string"
+          },
+          "payout_months": {
+            "maximum": 1200,
+            "minimum": 1,
+            "title": "Payout Months",
+            "type": "integer"
+          },
+          "initial_capital": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "title": "Initial Capital",
+            "type": "string"
+          },
+          "monthly_contribution": {
+            "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
+            "title": "Monthly Contribution",
+            "type": "string"
+          },
+          "inflation_scenario": {
+            "anyOf": [
+              {
+                "const": "cbr-2026-12-18",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inflation Scenario"
+          },
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
           },
           "contribution_mode": {
             "anyOf": [
@@ -888,27 +1050,15 @@
               }
             ],
             "title": "Monthly Expenses"
-          },
-          "inflation_scenario": {
-            "anyOf": [
-              {
-                "const": "cbr-2026-12-18",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Inflation Scenario"
           }
         },
         "required": [
-          "confirmed",
           "monthly_income",
           "payout_start",
           "payout_months",
           "initial_capital",
-          "monthly_contribution"
+          "monthly_contribution",
+          "confirmed"
         ],
         "title": "OnboardingPreviewInput",
         "type": "object"

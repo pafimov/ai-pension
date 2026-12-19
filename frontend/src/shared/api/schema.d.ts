@@ -4,35 +4,34 @@
  */
 
 export interface paths {
-    "/api/v1/goals": {
+    "/api/v1/goal": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List Goals */
-        get: operations["listGoals"];
-        put?: never;
-        /** Create Goal */
-        post: operations["createGoal"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/goals/{goal_id}/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirm Goal */
-        post: operations["confirmGoal"];
+        /**
+         * Открыть свой пенсионный план
+         * @description Вызывайте при открытии кабинета. Сервер определяет владельца по cookie `sessionid`.
+         *
+         *     `plan` содержит сохранённую оценку с датой, графиком и ближайшим шагом.
+         *     Если оценки ещё нет, вернётся `plan: null`. В `legacy_inputs` могут быть прежние
+         *     параметры, которые владелец может выбрать и пересчитать.
+         */
+        get: operations["getGoal"];
+        /**
+         * Сохранить или обновить свой пенсионный план
+         * @description После расчёта и входа передайте параметры плана, `as_of`,
+         *     `estimate_version` и `inflation_scenario` из ответа `POST /api/v1/onboarding/preview`.
+         *     Передавайте денежные суммы десятичными строками в сегодняшних рублях.
+         *
+         *     Сервер пересчитает оценку, сохранит её вместе с графиком и сделает эту версию
+         *     активной. При первом сохранении появится цель. При следующих расчётах её ID
+         *     сохраняется. Повтор с тем же ключом и телом возвращает сохранённую версию.
+         */
+        put: operations["saveGoal"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -48,7 +47,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Onboarding Budget */
+        /**
+         * Проверить свободный бюджет на взнос
+         * @description Используйте для необязательной подсказки при выборе взноса. Передайте доход
+         *     на руки и расходы за месяц десятичными строками в рублях. Вход не требуется.
+         *
+         *     В ответе `monthly_budget` содержит остаток. Если расходы равны доходу или больше,
+         *     вернётся `"0.00"`. Доход, расходы и результат используются только для этой подсказки.
+         */
         post: operations["onboardingBudget"];
         delete?: never;
         options?: never;
@@ -65,7 +71,20 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Onboarding Preview */
+        /**
+         * Рассчитать предварительную пенсию
+         * @description После сверки анкеты передайте желаемую выплату, первый месяц и срок выплат,
+         *     накопления, взнос и `confirmed: true`. Для прямого взноса укажите
+         *     `contribution_mode: "direct"`. Для проверки бюджета укажите доход и расходы.
+         *     Вход не требуется.
+         *
+         *     Для оценки фиксированного взноса с инфляцией передайте
+         *     `inflation_scenario: "cbr-2026-12-18"`. В ответе будут прогноз выплаты, требуемый
+         *     взнос, дефицит, точки графика и годовая инфляция для выбранного сценария.
+         *     Для сохранения используйте месяц `as_of`, версию `estimate_version` и сценарий
+         *     `inflation_scenario` из ответа.
+         *     Сам расчёт сохраняется отдельным запросом `PUT /api/v1/goal`.
+         */
         post: operations["onboardingPreview"];
         delete?: never;
         options?: never;
@@ -77,73 +96,32 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** GoalOutput */
-        GoalOutput: {
+        /** GoalState */
+        GoalState: {
+            plan: components["schemas"]["SavedPlan"] | null;
+            /** Legacy Inputs */
+            legacy_inputs: components["schemas"]["LegacyGoalInput"][];
+        };
+        /** LegacyGoalInput */
+        LegacyGoalInput: {
             /**
              * Id
              * Format: uuid
              */
             id: string;
-            /** Monthly Income */
-            monthly_income: string;
-            /** Money Basis */
-            money_basis: string;
-            /**
-             * Payout Start
-             * Format: date
-             */
-            payout_start: string;
-            /** Payout Months */
-            payout_months: number;
-            /** Initial Capital */
-            initial_capital: string;
-            /** Monthly Contribution */
-            monthly_contribution: string;
-            /** Risk Notes */
-            risk_notes: string;
-            /** Confirmed At */
-            confirmed_at: string | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            inputs: components["schemas"]["LegacyPlanInput"];
         };
-        /** GoalPage */
-        GoalPage: {
-            /** Items */
-            items: components["schemas"]["GoalOutput"][];
-            /** Has More */
-            has_more: boolean;
-        };
-        /** Error */
-        Error: {
-            /** Message */
-            message: string;
-        };
-        /** RequestValidationError */
-        RequestValidationError: {
-            /** Detail */
-            detail: components["schemas"]["ValidationIssue"][];
-        };
-        /** ValidationIssue */
-        ValidationIssue: {
-            /** Loc */
-            loc: (string | number)[];
-            /** Msg */
-            msg: string;
-            /** Type */
-            type: string;
-        };
-        /** GoalInput */
-        GoalInput: {
+        /** LegacyPlanInput */
+        LegacyPlanInput: {
             /** Monthly Income */
             monthly_income: string;
-            /**
-             * Money Basis
-             * @enum {string}
-             */
-            money_basis: "today" | "future";
             /**
              * Payout Start
              * Format: date
@@ -155,28 +133,13 @@ export interface components {
             initial_capital: string;
             /** Monthly Contribution */
             monthly_contribution: string;
+            /**
+             * Money Basis
+             * @enum {string}
+             */
+            money_basis: "today" | "future";
             /** Risk Notes */
             risk_notes: string;
-        };
-        /** Confirmation */
-        Confirmation: {
-            /**
-             * Confirmed
-             * @constant
-             */
-            confirmed: true;
-        };
-        /** OnboardingBudget */
-        OnboardingBudget: {
-            /** Monthly Budget */
-            monthly_budget: string;
-        };
-        /** OnboardingBudgetInput */
-        OnboardingBudgetInput: {
-            /** Take Home Income */
-            take_home_income: string;
-            /** Monthly Expenses */
-            monthly_expenses: string;
         };
         /** MoneyPath */
         MoneyPath: {
@@ -214,8 +177,14 @@ export interface components {
             /**
              * As Of
              * Format: date
+             * @description Первый день месяца оценки
              */
             as_of: string;
+            /**
+             * Estimate Version
+             * @enum {string}
+             */
+            estimate_version: "baseline-v1" | "fixed-nominal-v1";
             /** Months To Payout */
             months_to_payout: number;
             /** Projected Capital */
@@ -238,13 +207,8 @@ export interface components {
             /** Inflation Scenario */
             inflation_scenario?: "cbr-2026-12-18" | null;
         };
-        /** OnboardingPreviewInput */
-        OnboardingPreviewInput: {
-            /**
-             * Confirmed
-             * @constant
-             */
-            confirmed: true;
+        /** PlanInput */
+        PlanInput: {
             /** Monthly Income */
             monthly_income: string;
             /**
@@ -258,14 +222,170 @@ export interface components {
             initial_capital: string;
             /** Monthly Contribution */
             monthly_contribution: string;
+            /**
+             * Money Basis
+             * @constant
+             */
+            money_basis: "today";
+        };
+        /** SavedPlan */
+        SavedPlan: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            inputs: components["schemas"]["PlanInput"];
+            estimate: components["schemas"]["OnboardingPreview"];
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "covered" | "shortfall" | "update_needed";
+            /**
+             * Next Step
+             * @enum {string}
+             */
+            next_step: "check_required_contribution" | "follow_plan" | "review_inputs";
+            /** Next Contribution Month */
+            next_contribution_month: string | null;
+        };
+        /** Error */
+        Error: {
+            /** Message */
+            message: string;
+        };
+        /** RequestValidationError */
+        RequestValidationError: {
+            /** Detail */
+            detail: components["schemas"]["ValidationIssue"][];
+        };
+        /** ValidationIssue */
+        ValidationIssue: {
+            /** Loc */
+            loc: (string | number)[];
+            /** Msg */
+            msg: string;
+            /** Type */
+            type: string;
+        };
+        /** GoalSaveConflict */
+        GoalSaveConflict: {
+            /** Message */
+            message: string;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "stale_estimate" | "idempotency_conflict";
+        };
+        /**
+         * GoalSaveInput
+         * @example {
+         *       "as_of": "2027-01-01",
+         *       "estimate_version": "fixed-nominal-v1",
+         *       "inflation_scenario": "cbr-2026-12-18",
+         *       "initial_capital": "500000.00",
+         *       "money_basis": "today",
+         *       "monthly_contribution": "15000.00",
+         *       "monthly_income": "30000.00",
+         *       "payout_months": 240,
+         *       "payout_start": "2052-01-01"
+         *     }
+         */
+        GoalSaveInput: {
+            /** Monthly Income */
+            monthly_income: string;
+            /**
+             * Payout Start
+             * Format: date
+             */
+            payout_start: string;
+            /** Payout Months */
+            payout_months: number;
+            /** Initial Capital */
+            initial_capital: string;
+            /** Monthly Contribution */
+            monthly_contribution: string;
+            /** Inflation Scenario */
+            inflation_scenario?: "cbr-2026-12-18" | null;
+            /**
+             * Money Basis
+             * @constant
+             */
+            money_basis: "today";
+            /**
+             * As Of
+             * Format: date
+             * @description Месяц с экрана расчёта
+             */
+            as_of: string;
+            /** Estimate Version */
+            estimate_version: string;
+        };
+        /** OnboardingBudget */
+        OnboardingBudget: {
+            /** Monthly Budget */
+            monthly_budget: string;
+        };
+        /**
+         * OnboardingBudgetInput
+         * @example {
+         *       "monthly_expenses": "85000.00",
+         *       "take_home_income": "100000.00"
+         *     }
+         */
+        OnboardingBudgetInput: {
+            /** Take Home Income */
+            take_home_income: string;
+            /** Monthly Expenses */
+            monthly_expenses: string;
+        };
+        /**
+         * OnboardingPreviewInput
+         * @example {
+         *       "confirmed": true,
+         *       "contribution_mode": "direct",
+         *       "inflation_scenario": "cbr-2026-12-18",
+         *       "initial_capital": "500000.00",
+         *       "monthly_contribution": "15000.00",
+         *       "monthly_income": "30000.00",
+         *       "payout_months": 240,
+         *       "payout_start": "2052-01-01"
+         *     }
+         */
+        OnboardingPreviewInput: {
+            /** Monthly Income */
+            monthly_income: string;
+            /**
+             * Payout Start
+             * Format: date
+             */
+            payout_start: string;
+            /** Payout Months */
+            payout_months: number;
+            /** Initial Capital */
+            initial_capital: string;
+            /** Monthly Contribution */
+            monthly_contribution: string;
+            /** Inflation Scenario */
+            inflation_scenario?: "cbr-2026-12-18" | null;
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
             /** Contribution Mode */
             contribution_mode?: "direct" | null;
             /** Take Home Income */
             take_home_income?: string | null;
             /** Monthly Expenses */
             monthly_expenses?: string | null;
-            /** Inflation Scenario */
-            inflation_scenario?: "cbr-2026-12-18" | null;
         };
     };
     responses: never;
@@ -276,12 +396,11 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    listGoals: {
+    getGoal: {
         parameters: {
-            query?: {
-                offset?: number;
-            };
+            query?: never;
             header?: {
+                /** @description Имя пользователя, закодированное как компонент URL. При несовпадении с действующей сессией сервер вернёт 401. */
                 "X-Expected-Account"?: string | null;
             };
             path?: never;
@@ -289,44 +408,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description Текущее состояние пенсионного плана владельца. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GoalPage"];
+                    "application/json": components["schemas"]["GoalState"];
                 };
             };
-        };
-    };
-    createGoal: {
-        parameters: {
-            query?: never;
-            header?: {
-                "Idempotency-Key"?: string | null;
-                "X-Expected-Account"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GoalInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GoalOutput"];
-                };
-            };
-            /** @description Conflict */
-            409: {
+            /** @description Сессии нет или она принадлежит другой учётной записи. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -334,7 +426,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Проверьте поля и ограничения из списка `detail`. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -345,36 +437,39 @@ export interface operations {
             };
         };
     };
-    confirmGoal: {
+    saveGoal: {
         parameters: {
             query?: never;
             header: {
+                /** @description UUID попытки сохранения. Для повтора с тем же телом используйте тот же ключ. */
+                "Idempotency-Key": string;
+                /** @description Имя пользователя, закодированное как компонент URL. При несовпадении с действующей сессией сервер вернёт 401. */
                 "X-Expected-Account"?: string | null;
+                /** @description Значение актуальной cookie `csrftoken`. */
                 "X-CSRFToken": string;
             };
-            path: {
-                goal_id: string;
-            };
+            path?: never;
             cookie: {
+                /** @description Получите через `GET /api/auth/session`. При входе cookie обновляется. */
                 csrftoken: string;
             };
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Confirmation"];
+                "application/json": components["schemas"]["GoalSaveInput"];
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Сохранённая версия и постоянный ID цели. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GoalOutput"];
+                    "application/json": components["schemas"]["SavedPlan"];
                 };
             };
-            /** @description Bad Request */
+            /** @description Сервер не смог прочитать JSON запроса. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -383,7 +478,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Unauthorized */
+            /** @description Сессии нет или она принадлежит другой учётной записи. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -392,7 +487,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Forbidden */
+            /** @description CSRF отклонён. Получите актуальную cookie и повторите запрос. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -401,31 +496,22 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
+            /** @description `stale_estimate` требует нового расчёта. `idempotency_conflict` означает, что этим ключом сохранили другие параметры. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["GoalSaveConflict"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Проверьте поля и ограничения из списка `detail`. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["RequestValidationError"];
                 };
             };
         };
@@ -433,9 +519,15 @@ export interface operations {
     onboardingBudget: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Значение актуальной cookie `csrftoken`. */
+                "X-CSRFToken": string;
+            };
             path?: never;
-            cookie?: never;
+            cookie: {
+                /** @description Получите через `GET /api/auth/session`. При входе cookie обновляется. */
+                csrftoken: string;
+            };
         };
         requestBody: {
             content: {
@@ -443,7 +535,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Сумма, которая остаётся в месяц после расходов. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -452,7 +544,7 @@ export interface operations {
                     "application/json": components["schemas"]["OnboardingBudget"];
                 };
             };
-            /** @description Forbidden */
+            /** @description CSRF отклонён. Получите актуальную cookie и повторите запрос. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -461,7 +553,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Проверьте поля и ограничения из списка `detail`. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -475,9 +567,15 @@ export interface operations {
     onboardingPreview: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Значение актуальной cookie `csrftoken`. */
+                "X-CSRFToken": string;
+            };
             path?: never;
-            cookie?: never;
+            cookie: {
+                /** @description Получите через `GET /api/auth/session`. При входе cookie обновляется. */
+                csrftoken: string;
+            };
         };
         requestBody: {
             content: {
@@ -485,7 +583,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Предварительный расчёт и контрольные даты графика. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -494,7 +592,7 @@ export interface operations {
                     "application/json": components["schemas"]["OnboardingPreview"];
                 };
             };
-            /** @description Forbidden */
+            /** @description CSRF отклонён. Получите актуальную cookie и повторите запрос. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -503,7 +601,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Проверьте поля и ограничения из списка `detail`. */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -3,13 +3,14 @@ from decimal import ROUND_CEILING, ROUND_DOWN, Context, Decimal, localcontext
 
 from pension.domain.capital import CENT, ONE, ZERO
 from pension.schemas import (
+    CalculationInput,
     InflationScenario,
     MoneyPath,
     MoneyPathPoint,
     OnboardingPreview,
-    OnboardingPreviewInput,
 )
 
+ESTIMATE_VERSION = "fixed-nominal-v1"
 ANNUAL_INFLATION_PERCENT: dict[InflationScenario, Decimal] = {"cbr-2026-12-18": Decimal("4.00")}
 
 
@@ -29,7 +30,7 @@ def _contribution_weights(months: int, annual_inflation_percent: Decimal) -> lis
 
 
 def _build_money_path(
-    payload: OnboardingPreviewInput,
+    payload: CalculationInput,
     as_of: date,
     months: int,
     peak: Decimal,
@@ -67,7 +68,9 @@ def _build_money_path(
     )
 
 
-def build_preview(payload: OnboardingPreviewInput, as_of: date) -> OnboardingPreview:
+def build_preview(
+    payload: CalculationInput, as_of: date, *, monthly_budget: Decimal | None = None
+) -> OnboardingPreview:
     months = (payload.payout_start.year - as_of.year) * 12
     months += payload.payout_start.month - as_of.month
     if not 0 <= months <= 1200:
@@ -99,10 +102,9 @@ def build_preview(payload: OnboardingPreviewInput, as_of: date) -> OnboardingPre
 
         return OnboardingPreview(
             as_of=as_of,
+            estimate_version=ESTIMATE_VERSION,
             months_to_payout=months,
-            monthly_budget=f"{payload.monthly_budget:.2f}"
-            if payload.monthly_budget is not None
-            else None,
+            monthly_budget=f"{monthly_budget:.2f}" if monthly_budget is not None else None,
             projected_capital=f"{available:.2f}",
             projected_monthly_income=f"{monthly_income:.2f}",
             required_capital=f"{required:.2f}",

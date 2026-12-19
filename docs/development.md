@@ -17,6 +17,12 @@ Python 3.12, Node 24 LTS, uv 0.13.9, Docker Compose v2, make. Установит
 
 Настройки не загружают `.env` неявно: Docker Compose передаёт её явно, IDE должна делать то же. Не использовать окружение рабочей БД для pytest.
 
+## HTML-план для демо
+
+После `make install` выполните `make demo` и откройте `artifacts/delivery-plan/index.html`. Для отрисовки схем нужен Chrome или Chromium из Playwright. Если их нет, установите браузер командой `cd frontend && npx playwright install chromium`.
+
+Сборка берёт тексты и Mermaid-схемы из рабочей копии. Откройте «Текущая архитектура», «Целевая архитектура» или «Схемы и API» и нажмите на схему для увеличения. Страница со схемами открывается без сети. Ссылки на действующий Swagger открывают сервер приложения, по умолчанию `http://localhost:8080`. Для стенда с другим адресом задайте `DEMO_APP_URL` при сборке.
+
 ## Перед коммитом
 
 `make check` — быстрые SQLite API-тесты, чистая математика, формат, lint, строгие TS-типы, mypy ядра, сборка, проверка миграций и API. `TEST_POSTGRES=1 ... make backend-check` проверяет реальный PostgreSQL. CI всегда использует PostgreSQL; SQLite — только быстрый локальный режим тестов.
@@ -24,6 +30,8 @@ Python 3.12, Node 24 LTS, uv 0.13.9, Docker Compose v2, make. Установит
 Изменили Schema → `make contract` → проверить diff JSON и generated d.ts. Изменили модель → `uv run --directory backend python manage.py makemigrations` с настроенным окружением → проверить миграцию на копии/тестовой БД.
 
 `make e2e` запускается против уже поднятого стенда. Переменные `E2E_USERNAME` и `E2E_PASSWORD` задайте через секреты локального процесса, не в команде, попадающей в shell history. При использовании уже установленного Chromium можно задать `E2E_CHROMIUM_PATH` абсолютным путём только в локальном окружении; CI использует загруженный Playwright Chromium. Скриншоты/trace могут содержать данные тестового аккаунта; в Git они исключены.
+
+Тест входа в Swagger использует `E2E_STAFF_USERNAME` и `E2E_STAFF_PASSWORD` тестового сотрудника. CI берёт их из учётной записи, созданной через `createsuperuser`.
 
 ## Если сеть использует дополнительный доверенный CA
 
