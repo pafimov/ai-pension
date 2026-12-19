@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { cards, git, inputs, journalEntries, load, read } from './plan.mjs';
+import { visionFile, visionSet } from './requirements.mjs';
 
 const worklog = 'docs/worklog.md';
 const scope = [
@@ -21,15 +22,30 @@ function counts(entries) {
 
 export function checkReview(paths, before, after, accepted = new Map()) {
   const changed = new Set(paths);
-  if (!accepted.size && !paths.some((file) => scope.some((pattern) => pattern.test(file)))) return;
+  const vision = changed.has(visionFile);
+  if (vision) {
+    const missing = visionSet.filter((path) => !changed.has(path));
+    if (missing.length)
+      throw Error(
+        'Изменился vision.md. Обновите ' + missing.join(', ') + '. См. docs/code-review.md',
+      );
+  }
+  if (
+    !vision &&
+    !accepted.size &&
+    !paths.some((file) => scope.some((pattern) => pattern.test(file)))
+  )
+    return;
   const previous = counts(journalEntries(before));
   const entries = journalEntries(after);
   const added = counts(entries);
   const reviewed = new Set();
+  let visionReviewed = false;
   for (const [section, entry] of entries) {
     for (const review of entry.reviews) {
       const key = JSON.stringify(review);
       if (added.get(key) <= (previous.get(key) ?? 0)) continue;
+      if (!review.unchanged && review.links.includes(visionFile)) visionReviewed = true;
       if (review.unchanged || review.links.some((path) => changed.has(path))) reviewed.add(section);
     }
   }
@@ -37,6 +53,10 @@ export function checkReview(paths, before, after, accepted = new Map()) {
     if (!reviewed.has(section))
       throw new Error(id + ' · добавьте решение о документации в запись о приёмке задачи');
   }
+  if (vision && !visionReviewed)
+    throw Error(
+      'В docs/worklog.md нужна новая запись о документации со ссылкой на product/vision.md',
+    );
   if (reviewed.size) return;
   throw new Error(
     'В docs/worklog.md добавьте **Документация.** со ссылкой на изменённый документ или «Без изменений.» с причиной. См. docs/code-review.md',

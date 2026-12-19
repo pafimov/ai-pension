@@ -260,7 +260,7 @@ $('#copy').onclick = async () => {
     task.dataset.id +
     ' «' +
     $('#title').textContent +
-    '». Следуй docs/agent-workflow.md. Учитывай зависимости, передай проверенный результат и ограничения.';
+    '». Найди требования к задаче в docs/product/sources/RTM.md. Следуй docs/agent-workflow.md. Учитывай зависимости, передай проверенный результат и ограничения.';
   try {
     await navigator.clipboard.writeText(text);
     $('#feedback').textContent = 'Поручение скопировано';
