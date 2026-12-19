@@ -14,6 +14,7 @@ from ninja.decorators import decorate_view
 from ninja.errors import HttpError, ValidationError
 from ninja.security import django_auth
 
+from pension.api_docs import StaffSwagger, staff_only
 from pension.models import Goal
 from pension.onboarding import PreviewStartOutOfRange, build_preview
 from pension.schemas import (
@@ -30,7 +31,19 @@ from pension.schemas import (
 )
 
 api = NinjaAPI(
-    title="Personal Pension API", version="0.1.0", auth=django_auth, docs_url=None, openapi_url=None
+    title="Personal Pension API",
+    version="0.1.0",
+    auth=django_auth,
+    docs=StaffSwagger(
+        settings={
+            "validatorUrl": None,
+            "supportedSubmitMethods": [],
+            "syntaxHighlight": False,
+        }
+    ),
+    docs_url="/docs",
+    openapi_url="/openapi.json",
+    docs_decorator=staff_only,
 )
 
 CONFIRMATION_REQUEST_ERRORS = {

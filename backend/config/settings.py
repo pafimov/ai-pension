@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "axes",
+    "ninja",
     "pension",
 ]
 MIDDLEWARE = [
@@ -33,6 +34,8 @@ MIDDLEWARE = [
 ]
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
+TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True}]
+STATIC_URL = "/api/v1/docs/assets/"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
