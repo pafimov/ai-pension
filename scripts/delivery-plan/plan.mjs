@@ -83,7 +83,7 @@ export function hasEvidence(journal, anchor, id) {
     anchor !== 'новая-запись' &&
     journal
       .get(anchor)
-      ?.split(/[^\p{L}\d.]+/u)
+      ?.text.split(/[^\p{L}\d.]+/u)
       .some((word) => word.replace(/\.$/, '') === id)
   );
 }
@@ -107,15 +107,17 @@ export function cards(sources, statuses, journal) {
         title = para.children[0];
       if (title?.type !== 'strong') throw new Error(id + ' · отсутствует название');
       const state = task.checked ? 'done' : (statuses[id]?.state ?? 'plan');
+      let evidence;
       if (task.checked) {
-        const evidence = para.children.some(
+        const resultLink = para.children.find(
           (c) =>
             c.type === 'link' &&
             c.url.startsWith('../../worklog.md#') &&
             hasEvidence(journal, decodeURIComponent(c.url.split('#')[1]), id),
         );
-        if (!evidence)
+        if (!resultLink)
           throw new Error(id + ' · у принятой задачи нужна ссылка на запись в журнале');
+        evidence = decodeURIComponent(resultLink.url.split('#')[1]);
       }
       const body = [{ ...para, children: para.children.slice(1) }, ...task.children.slice(1)];
       for (
@@ -130,6 +132,7 @@ export function cards(sources, statuses, journal) {
         title: raw(title).replace(/\.$/, ''),
         body,
         state,
+        evidence,
         line: task.position.start.line - 1,
         meta: statuses[id] ?? {},
       });
@@ -161,8 +164,32 @@ export function journalEntries(text) {
   const entries = new Map();
   let section;
   for (const n of markdown(text).nodes) {
-    if (n.type === 'heading' && n.depth <= 2) section = n.depth === 2 ? n.anchor : null;
-    if (section) entries.set(section, (entries.get(section) ?? '') + raw(n) + '\n');
+    if (n.type === 'heading' && n.depth <= 2) {
+      section = n.depth === 2 && slug(raw(n)) !== 'новая-запись' ? n.anchor : null;
+    }
+    if (!section) continue;
+    const entry = entries.get(section) ?? { text: '', reviews: [] };
+    entry.text += raw(n) + '\n';
+    if (
+      n.type === 'paragraph' &&
+      n.children[0]?.type === 'strong' &&
+      raw(n.children[0]) === 'Документация.'
+    ) {
+      const note = raw(n).slice('Документация.'.length).trim();
+      const links = [];
+      function collect(node) {
+        if (node.type === 'link' && !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(node.url)) {
+          const path = posix.join('docs', decodeURI(node.url.split('#')[0]));
+          if (path.endsWith('.md') && path !== 'docs/worklog.md' && !path.startsWith('../'))
+            links.push(path);
+        }
+        node.children?.forEach(collect);
+      }
+      collect(n);
+      const unchanged = /^Без изменений\.\s+.*[\p{L}\d]/u.test(note);
+      if (links.length || unchanged) entry.reviews.push({ note, links, unchanged });
+    }
+    entries.set(section, entry);
   }
   return entries;
 }
@@ -172,4 +199,43 @@ export function load() {
   const statuses = JSON.parse(read(statusFile));
   const journal = journalEntries(read('docs/worklog.md'));
   return { sources, statuses, journal, items: cards(sources, statuses, journal) };
+}
+
+function visionAnchor(links, path, vision, context) {
+  const url = links[0]?.url;
+  const anchor = url?.slice(path.length);
+  if (
+    links.length !== 1 ||
+    !url.startsWith(path) ||
+    !vision.nodes.some((n) => n.type === 'heading' && n.depth === 2 && n.anchor === anchor)
+  )
+    throw new Error(context + ' · нужна одна ссылка на раздел vision.md');
+  return anchor;
+}
+
+export function stageGoals(plan, vision) {
+  const targets = new Map();
+  const table = markdown(plan).nodes.find(
+    (n) => n.type === 'table' && raw(n.children[0].children[0]) === 'Этап',
+  );
+  if (!table) throw new Error('В плане нет таблицы этапов');
+  for (const row of table.children.slice(1)) {
+    const stage = raw(row.children[0]).split('.')[0];
+    if (targets.has(stage)) throw new Error('В таблице связей с vision.md повторён этап ' + stage);
+    const links = row.children.at(-1).children.filter((c) => c.type === 'link');
+    targets.set(
+      stage,
+      visionAnchor(links, 'vision.md#', vision, 'Последняя колонка этапа ' + stage),
+    );
+  }
+  return targets;
+}
+
+export function taskGoal(item, goals, vision) {
+  const defaultGoal = goals.get(item.id.split('.')[0]);
+  if (!defaultGoal) throw Error('Для ' + item.id + ' в плане нет связи с образом продукта');
+  const links = item.body[0].children.filter(
+    (c) => c.type === 'link' && c.url.startsWith('../vision.md#'),
+  );
+  return links.length ? visionAnchor(links, '../vision.md#', vision, item.id) : defaultGoal;
 }

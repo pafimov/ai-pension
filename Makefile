@@ -1,10 +1,10 @@
 UV ?= uv
 PYTHON ?= python3
-.PHONY: help init-env install up down logs user url check backend-check frontend-check format \
+.PHONY: help init-env install up down logs user url check backend-check frontend-check format db-docs db-docs-check \
 	contract contract-check swagger board board-check task desk demo e2e e2e-guest \
 	hooks hooks-check index-check lock-check infra-check base-check
 help:
-	@echo "init-env install up url user check contract swagger board task desk demo e2e e2e-guest down logs hooks hooks-check"
+	@echo "init-env install up url user check contract db-docs swagger board task desk demo e2e e2e-guest down logs hooks hooks-check"
 init-env:
 	$(PYTHON) scripts/init_env.py
 lock-check:
@@ -14,7 +14,11 @@ install: lock-check
 	cd frontend && npm ci
 up down logs user url e2e e2e-guest:
 	@$(PYTHON) scripts/stand.py $@
-backend-check: lock-check
+db-docs: lock-check
+	$(UV) run --directory backend --frozen python manage.py sync_db_docs --settings=config.test_settings
+db-docs-check: lock-check
+	$(UV) run --directory backend --frozen python manage.py sync_db_docs --check --settings=config.test_settings
+backend-check: lock-check db-docs-check
 	$(UV) run --directory backend --frozen ruff check .
 	$(UV) run --directory backend --frozen ruff format --check .
 	$(UV) run --directory backend --frozen mypy
@@ -33,9 +37,10 @@ base-check:
 ifdef BASE_SHA
 	$(PYTHON) scripts/check_migrations.py "$$BASE_SHA"
 	git diff --check "$$BASE_SHA"
+	node scripts/delivery-plan/review.mjs "$$BASE_SHA"
 	$(UV) run --directory backend --frozen python ../scripts/check_api_compat.py "$$BASE_SHA"
 else
-	@echo "BASE_SHA не задан. Сравнение API и миграций с базой PR не запускалось."
+	@echo "BASE_SHA не задан. Сравнение API, миграций и записи о документации с базой PR пропущено."
 endif
 swagger:
 	node scripts/build_swagger.mjs

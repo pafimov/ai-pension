@@ -727,10 +727,13 @@ dd {
   height: auto;
   max-width: none;
 }
-@media (min-width: 1040px) and (max-width: 1480px) {
-  #stages {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
+#stages button {
+  flex: 1 1 auto;
+}
+@media (min-width: 1180px) {
+  #stages button {
+    flex-basis: 13%;
+    padding-inline: 0.4rem;
   }
 }
 @media (max-width: 980px) {
@@ -761,10 +764,45 @@ dd {
     gap: 1.2rem;
   }
 }
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1rem;
+}
+#open-vision {
+  color: var(--green);
+  font-weight: 600;
+  text-underline-offset: 0.2rem;
+}
+#vision {
+  width: min(820px, 94vw);
+  scroll-padding-top: 5.25rem;
+}
+#vision .vision-content {
+  padding: 0 1.5rem 1.5rem;
+}
+#vision .chapter {
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  padding: 1.6rem 0;
+  margin: 0;
+}
+#vision h3 {
+  font-size: 1.35rem;
+}
+#vision p,
+#vision li {
+  line-height: 1.6;
+}
 #mobile-stage {
   display: none;
 }
 @media (max-width: 740px) {
+  #vision .vision-content {
+    padding: 0 1rem 1rem;
+  }
   .bar {
     flex-wrap: wrap;
     gap: 0.3rem;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cards, journalEntries, raw } from './plan.mjs';
+import { cards, journalEntries, raw, markdown, stageGoals, taskGoal } from './plan.mjs';
+import { checkReview } from './review.mjs';
 import { change } from './task.mjs';
 
 const id = '1.4b';
@@ -17,9 +18,13 @@ const journal = journalEntries(`# Журнал разработки
 
 Оба ответа проверены.
 
+**Документация.** Обновили [путь](product/customer-experience.md).
+
 ## Проверка
 
 [Карточка 1.4b](plan.md#14b)
+
+**Документация.** Без изменений. Исправлена опечатка в подписи.
 
 ## Новая запись
 
@@ -163,4 +168,113 @@ test('completion preserves the initial base through review and updates only the 
   assert.equal(move('finish', anchor).state, 'done');
   assert.equal(board.sources['plan.md'], sibling + done);
   assert.deepEqual(board.statuses, { 'AI.2': { state: 'ready' } });
+});
+
+test('closure rejects an entry with no documentation decision', () => {
+  const board = snapshot({ [id]: { ...assignment, state: 'review' } });
+  board.journal = journalEntries('## Проверка\n\n1.4b принята.');
+  assert.throws(
+    () => change(board, ['finish', id, owner, 'проверка'], branch, base),
+    /Документация/,
+  );
+  assert.equal(board.sources['plan.md'], open);
+});
+
+test('a change needs a new review referencing an updated document or explaining no impact', () => {
+  const base = '## Старая запись\n\n**Документация.** Без изменений. Уточнили текст на кнопке.\n';
+  const after = base + '\n## Работа\n\n';
+  const files = ['backend/pension/models.py', 'docs/architecture.md'];
+  const note = '**Документация.** Исправили [описание](architecture.md#данные).';
+  checkReview(files, base, after + note);
+  checkReview(
+    ['frontend/src/App.tsx'],
+    base,
+    after + '**Документация.** Без изменений. Исправили опечатку.',
+  );
+  checkReview(['docs/worklog.md'], base, base);
+  for (const text of [
+    after,
+    after + '**Документация.** Без изменений.',
+    after + note.replace('architecture', 'api'),
+    after + '```md\n' + note + '\n```',
+    base + '\n## Новая запись\n\n' + note,
+    base + '\n## Новая запись\n\n## Новая запись\n\n' + note,
+    base.replace('Старая запись', 'Архив'),
+  ]) {
+    assert.throws(() => checkReview(files, base, text), /Документация/);
+  }
+  assert.throws(
+    () => checkReview(['infra/nginx.conf'], base, base.replace('кнопке.', 'кнопке.\n\nПрочее.')),
+    /Документация/,
+  );
+});
+
+test('configuration and launch scripts require a review too', () => {
+  for (const path of [
+    'frontend/vite.config.ts',
+    'frontend/package.json',
+    'backend/pyproject.toml',
+    '.env.example',
+    '.githooks/pre-commit',
+    '.github/workflows/ci.yml',
+  ]) {
+    assert.throws(() => checkReview([path], '', ''), /Документация/);
+  }
+});
+
+test('review accepts a repeated reason for another fix, punctuation and nested local links', () => {
+  const base = '## Старая кнопка\n\n**Документация.** Без изменений. Исправлена опечатка.\n';
+  const after = base + '\n## Другая кнопка\n\n';
+  const paths = ['frontend/src/Buttons.tsx', 'docs/architecture.md'];
+  for (const text of [
+    'Без изменений. «Моя пенсия» работает по-прежнему.',
+    'Без изменений. 1.4c меняет только отступ.',
+    'Без изменений. Исправлена опечатка.',
+    'Исправили **[пояснение](architecture.md)**.',
+  ]) {
+    checkReview(paths, base, after + '**Документация.** ' + text);
+  }
+  assert.equal(
+    journalEntries('## Запись\n\n**Документация.** [Ссылка](https://attacker.invalid/page.md)').get(
+      'запись',
+    ).reviews.length,
+    0,
+  );
+});
+
+test('manual acceptance needs a review in the linked journal section', () => {
+  const paths = ['docs/product/plan/first-release.md'];
+  const accepted = new Map([['1.4b', 'чат']]);
+  const decision = '**Документация.** Обновили [вопросы](product/plan/first-release.md).';
+  const entry = '## Чат\n\n1.4b\n\n';
+  assert.throws(() => checkReview(paths, '', entry + '## Другое\n\n' + decision, accepted), /1.4b/);
+  checkReview(paths, '', entry + decision, accepted);
+  assert.equal(snapshot({}, done).items.get(id).evidence, anchor);
+});
+
+test('each stage links to a real section of the vision', () => {
+  const vision = markdown('# Образ\n\n## Деньги');
+  const table = '| Этап | Результат |\n| --- | --- |\n| 10. Выплаты | [Доход](vision.md#деньги) |';
+  assert.equal(stageGoals(table, vision).get('10'), 'деньги');
+  assert.throws(
+    () => stageGoals(table.replace(') |', ') [Ещё](vision.md#деньги) |'), vision),
+    /vision/,
+  );
+  assert.throws(() => stageGoals(table.replace('деньги', 'цель'), vision), /vision/);
+  assert.throws(
+    () => stageGoals(table + '\n| 10. Повтор | [Доход](vision.md#деньги) |', vision),
+    /vision/,
+  );
+});
+
+test('a task can point to a more specific product goal within a mapped stage', () => {
+  const vision = markdown('# Образ\n\n## Деньги\n\n## План');
+  const stages = new Map([['1', 'деньги']]);
+  const task = (extra) => cards({ plan: open + extra }, {}, journal).get(id);
+  const link = ' [Выбор](../vision.md#план)';
+  assert.equal(taskGoal(task(''), stages, vision), 'деньги');
+  assert.equal(taskGoal(task(link), stages, vision), 'план');
+  assert.throws(() => taskGoal(task(link), new Map(), vision), /в плане нет/);
+  assert.throws(() => taskGoal(task(link + link), stages, vision), /vision/);
+  assert.throws(() => taskGoal(task(link.replace('план', 'нет')), stages, vision), /vision/);
 });

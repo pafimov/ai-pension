@@ -146,19 +146,22 @@ flowchart TD
 
 ## База данных PostgreSQL
 
-Текущая схема `public` в PostgreSQL 17 содержит 15 таблиц. Две принадлежат модулю пенсионных планов, остальные обслуживают вход, права и миграции. Схемы и ограничения сверены с каталогом базы после применения миграций. История пополнений, данные брокера и портфельный календарь относятся к будущей модели. [Целевая архитектура](product/delivery-architecture.md#данные-и-воспроизводимость)
+В схеме `public` PostgreSQL 17 хранятся цели и версии планов, данные для входа, права и журнал миграций. История пополнений, данные брокера и портфельный календарь относятся к [будущей модели](product/delivery-architecture.md#данные-и-воспроизводимость).
+
+`make db-docs` строит три диаграммы и [справочник столбцов](#столбцы-и-ограничения) по моделям Django без подключения к базе. При изменении моделей проверьте пояснения к таблицам и смысл штриховых связей вручную.
 
 ### Владельцы и версии планов
 
-```mermaid
+```mermaid db-plans
 erDiagram
+  pension_goal
   auth_user ||--o| pension_goal : "owner_id"
-  pension_goal ||--o{ pension_goalrevision : "goal_id"
   pension_goalrevision o|--o{ pension_goal : "active_revision_id"
-
+  pension_goalrevision
+  pension_goal ||--o{ pension_goalrevision : "goal_id"
   auth_user {
     integer id PK
-    varchar username UK
+    varchar username UK "150"
   }
   pension_goal {
     uuid id PK
@@ -168,16 +171,16 @@ erDiagram
   pension_goalrevision {
     uuid id PK
     uuid goal_id FK
-    uuid idempotency_key "NULL допустим"
     numeric monthly_income "16,2"
-    numeric initial_capital "16,2"
-    numeric monthly_contribution "16,2"
+    varchar money_basis "16"
     date payout_start
     integer payout_months
-    varchar money_basis
-    varchar risk_notes
-    timestamptz created_at
+    numeric initial_capital "16,2"
+    numeric monthly_contribution "16,2"
+    varchar risk_notes "1000"
     timestamptz confirmed_at "NULL допустим"
+    timestamptz created_at
+    uuid idempotency_key "NULL допустим"
     jsonb estimate "NULL допустим"
   }
 ```
@@ -193,15 +196,22 @@ erDiagram
 
 ### Учётные записи и права
 
-```mermaid
+```mermaid db-auth
 erDiagram
-  auth_user ||--o{ auth_user_groups : "user_id"
-  auth_group ||--o{ auth_user_groups : "group_id"
-  auth_user ||--o{ auth_user_user_permissions : "user_id"
-  auth_permission ||--o{ auth_user_user_permissions : "permission_id"
+  auth_group
+  auth_group_permissions
   auth_group ||--o{ auth_group_permissions : "group_id"
   auth_permission ||--o{ auth_group_permissions : "permission_id"
+  auth_permission
   django_content_type ||--o{ auth_permission : "content_type_id"
+  auth_user
+  auth_user_groups
+  auth_user ||--o{ auth_user_groups : "user_id"
+  auth_group ||--o{ auth_user_groups : "group_id"
+  auth_user_user_permissions
+  auth_user ||--o{ auth_user_user_permissions : "user_id"
+  auth_permission ||--o{ auth_user_user_permissions : "permission_id"
+  django_content_type
 ```
 
 | Таблица | Ключевые поля и назначение |
@@ -214,22 +224,25 @@ erDiagram
 | `auth_user_user_permissions` | Связывает пользователей с выданными напрямую правами. Пара `(user_id, permission_id)` уникальна. |
 | `auth_group_permissions` | Связывает группы с правами. Пара `(group_id, permission_id)` уникальна. |
 
+У трёх промежуточных таблиц `auth_user_groups`, `auth_user_user_permissions` и `auth_group_permissions` первичный ключ `id` имеет тип `bigint` в PostgreSQL. При выполнении миграций Django создаёт эти поля с типом `BigAutoField` из настроек проекта. Модели приложения `auth` во время работы используют `AutoField` (`integer`). Справочник показывает тип после миграций.
+
 ### Сессии, защита входа и миграции
 
-```mermaid
+```mermaid db-service
 flowchart TB
-  User["auth_user"]
-  Session["django_session"] -.->|ID в содержимом сессии| User
   subgraph Axes["django-axes"]
-    Attempt["axes_accessattempt"]
-    Expiration["axes_accessattemptexpiration"] -->|FK access_attempt_id| Attempt
-    Failure["axes_accessfailurelog"]
-    Access["axes_accesslog"]
+    axes_accessattempt
+    axes_accessattemptexpiration
+    axes_accessfailurelog
+    axes_accesslog
   end
-  Attempt -.->|Имя при попытке входа| User
-  Failure -.->|Имя при отказе| User
-  Access -.->|Имя при входе| User
-  Migrations["django_migrations"]
+  axes_accessattemptexpiration -->|FK access_attempt_id| axes_accessattempt
+  django_migrations
+  django_session
+  django_session -.->|ID в содержимом сессии| auth_user
+  axes_accessattempt -.->|Имя при попытке входа| auth_user
+  axes_accessfailurelog -.->|Имя при отказе| auth_user
+  axes_accesslog -.->|Имя при входе| auth_user
 ```
 
 Штриховые связи логические. Django извлекает идентификатор пользователя из `session_data`. Axes хранит значение имени из события входа. У гостевой сессии может не быть пользователя, а попытка входа может содержать незарегистрированное имя. PostgreSQL не связывает эти поля с `auth_user` внешними ключами.
@@ -242,6 +255,136 @@ flowchart TB
 | `axes_accessfailurelog` | PK `id`, `attempt_time` и `locked_out` для события отказа. |
 | `axes_accesslog` | PK `id`, `attempt_time`, `logout_time` и `session_hash` для событий доступа. FK на сессию отсутствует. |
 | `django_migrations` | PK `id`, `app`, `name`, `applied`. Django ведёт журнал применённых миграций. |
+
+### Столбцы и ограничения
+
+`PK` обозначает первичный ключ, `FK` указывает на связанную таблицу и столбец, `UK` означает уникальность значения в столбце. Только поля с пометкой `NULL` допускают отсутствие значения. Ограничения на несколько полей приведены после списка столбцов.
+
+```text db-columns
+Таблицы PostgreSQL (15)
+
+auth_group
+  id integer PK
+  name varchar(150) UK
+
+auth_group_permissions
+  id bigint PK
+  group_id integer FK → auth_group.id
+  permission_id integer FK → auth_permission.id
+  UNIQUE (group_id, permission_id)
+
+auth_permission
+  id integer PK
+  name varchar(255)
+  content_type_id integer FK → django_content_type.id
+  codename varchar(100)
+  UNIQUE (content_type_id, codename)
+
+auth_user
+  id integer PK
+  password varchar(128)
+  last_login timestamptz NULL
+  is_superuser boolean
+  username varchar(150) UK
+  first_name varchar(150)
+  last_name varchar(150)
+  email varchar(254)
+  is_staff boolean
+  is_active boolean
+  date_joined timestamptz
+
+auth_user_groups
+  id bigint PK
+  user_id integer FK → auth_user.id
+  group_id integer FK → auth_group.id
+  UNIQUE (user_id, group_id)
+
+auth_user_user_permissions
+  id bigint PK
+  user_id integer FK → auth_user.id
+  permission_id integer FK → auth_permission.id
+  UNIQUE (user_id, permission_id)
+
+axes_accessattempt
+  id integer PK
+  user_agent varchar(255)
+  ip_address inet NULL
+  username varchar(255) NULL
+  http_accept varchar(1025)
+  path_info varchar(255)
+  attempt_time timestamptz
+  get_data text
+  post_data text
+  failures_since_start integer CHECK ("failures_since_start" >= 0)
+  UNIQUE (username, ip_address, user_agent)
+
+axes_accessattemptexpiration
+  access_attempt_id integer PK FK → axes_accessattempt.id
+  expires_at timestamptz
+
+axes_accessfailurelog
+  id integer PK
+  user_agent varchar(255)
+  ip_address inet NULL
+  username varchar(255) NULL
+  http_accept varchar(1025)
+  path_info varchar(255)
+  attempt_time timestamptz
+  locked_out boolean
+
+axes_accesslog
+  id integer PK
+  user_agent varchar(255)
+  ip_address inet NULL
+  username varchar(255) NULL
+  http_accept varchar(1025)
+  path_info varchar(255)
+  attempt_time timestamptz
+  logout_time timestamptz NULL
+  session_hash varchar(64)
+
+django_content_type
+  id integer PK
+  app_label varchar(100)
+  model varchar(100)
+  UNIQUE (app_label, model)
+
+django_migrations
+  id bigint PK
+  app varchar(255)
+  name varchar(255)
+  applied timestamptz
+
+django_session
+  session_key varchar(40) PK
+  session_data text
+  expire_date timestamptz
+
+pension_goal
+  id uuid PK
+  owner_id integer FK UK → auth_user.id
+  active_revision_id uuid FK → pension_goalrevision.id NULL
+
+pension_goalrevision
+  id uuid PK
+  goal_id uuid FK → pension_goal.id
+  monthly_income numeric(16,2)
+  money_basis varchar(16)
+  payout_start date
+  payout_months integer CHECK ("payout_months" >= 0)
+  initial_capital numeric(16,2)
+  monthly_contribution numeric(16,2)
+  risk_notes varchar(1000)
+  confirmed_at timestamptz NULL
+  created_at timestamptz
+  idempotency_key uuid NULL
+  estimate jsonb NULL
+  CONSTRAINT "goal_request_key" UNIQUE ("goal_id", "idempotency_key")
+  CONSTRAINT "goal_income_positive" CHECK ("monthly_income" > 0)
+  CONSTRAINT "goal_capital_nonnegative" CHECK ("initial_capital" >= 0)
+  CONSTRAINT "goal_contribution_nonnegative" CHECK ("monthly_contribution" >= 0)
+  CONSTRAINT "goal_horizon_positive" CHECK ("payout_months" > 0)
+```
 
 ## Эксплуатация и развитие
 
