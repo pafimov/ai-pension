@@ -1,8 +1,8 @@
 UV ?= uv
 PYTHON ?= python3
-.PHONY: help init-env install up down logs user check backend-check frontend-check format contract contract-check e2e hooks
+.PHONY: help init-env install up down logs user check backend-check frontend-check format contract contract-check swagger e2e hooks
 help:
-	@echo "init-env install up user check contract e2e down logs hooks"
+	@echo "init-env install up user check contract swagger e2e down logs hooks"
 init-env:
 	$(PYTHON) scripts/init_env.py
 install:
@@ -30,6 +30,8 @@ contract:
 	cd frontend && npm run api:generate
 contract-check:
 	$(PYTHON) scripts/check_contract.py
+swagger:
+	node scripts/build_swagger.mjs
 check: backend-check frontend-check contract-check
 	$(PYTHON) scripts/check_portability.py
 format:
