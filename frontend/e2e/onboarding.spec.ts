@@ -262,6 +262,40 @@ for (const { name, viewport, isMobile } of viewports) {
       await expect(page.getByText(/^не хватает в месяц$/i)).toBeVisible();
       await expect(page.locator('.result-timeline').getByText(/^20 лет$/)).toBeVisible();
       await expect(page.locator('.result-timeline').getByText(/^25 лет$/)).toBeVisible();
+      const investmentPlan = page.getByRole('region', {
+        name: 'Как устроены накопления и выплаты',
+        exact: true,
+      });
+      await expect(
+        investmentPlan.getByRole('heading', { name: 'ОФЗ на ИИС-3', exact: true }),
+      ).toBeVisible();
+      await expect(
+        investmentPlan.getByText(/Проценты по облигациям поступают на счёт/),
+      ).toBeVisible();
+      await expect(
+        investmentPlan.getByRole('heading', { name: 'Инфляция + 0%', exact: true }),
+      ).toBeVisible();
+      await expect(investmentPlan.getByText(/пересчитывают по официальной инфляции/)).toBeVisible();
+      await expect(
+        investmentPlan.getByText(/показываем взносы, накопления и пенсию в сегодняшних рублях/),
+      ).toBeVisible();
+      await expect(
+        investmentPlan.getByText(/фактические взносы и выплаты растут вместе с ценами/),
+      ).toBeVisible();
+      await expect(
+        investmentPlan.getByRole('heading', { name: 'Выплаты из накоплений', exact: true }),
+      ).toBeVisible();
+      await expect(
+        investmentPlan.getByText(/Для вывода денег с ИИС-3 обычно нужно закрыть счёт/),
+      ).toBeVisible();
+      await expect(
+        page.getByText(
+          'Государственную пенсию и возможный возврат налогов можно оценить отдельно.',
+          {
+            exact: true,
+          },
+        ),
+      ).toHaveCount(0);
       const moneyPath = page.getByRole('region', { name: 'Что будет с накоплениями' });
       const axis = moneyPath.locator('.money-path-y-axis');
       await expect(axis.getByText(/^25\s200\s000\s₽$/)).toBeVisible();
@@ -283,11 +317,10 @@ for (const { name, viewport, isMobile } of viewports) {
       );
       await expect(page.getByLabel('Имя пользователя', { exact: true })).toHaveCount(0);
       await page.getByText('Как это рассчитано', { exact: true }).click();
-      await expect(page.getByText(/сценарий «инфляция \+ 0%»/)).toBeVisible();
       await expect(page.getByText(/80\s000\s₽ × 300 мес\. = 25\s200\s000\s₽/)).toBeVisible();
       await expectNoOverflow(page, viewport.width);
 
-      await page.getByRole('button', { name: 'Налоги и ИИС-3', exact: true }).click();
+      await investmentPlan.getByRole('button', { name: 'Налоги и ИИС-3', exact: true }).click();
       await expect(page).toHaveURL(/\/guide\/?$/);
       await expect(page.getByRole('heading', { name: 'Налоги и ИИС-3', level: 1 })).toBeVisible();
       await page.getByRole('button', { name: 'Вернуться к плану', exact: true }).click();

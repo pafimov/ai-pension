@@ -9,11 +9,13 @@ export function Result({
   result,
   actions,
   onTryRequiredContribution,
+  onGuide,
 }: {
   answers: Answers;
   result: OnboardingPreview;
   actions: ReactNode;
   onTryRequiredContribution: (() => void) | null;
+  onGuide: () => void;
 }) {
   const required = result.required_monthly_contribution;
   const beyondBudget =
@@ -101,6 +103,44 @@ export function Result({
           Выплаты начинаются в этом месяце. В расчёт входят только стартовые накопления.
         </p>
       )}
+      <section className="result-investments" aria-labelledby="result-investments-title">
+        <h2 id="result-investments-title">Как устроены накопления и выплаты</h2>
+        <div className="result-investment-steps">
+          <div>
+            <h3>ОФЗ на ИИС-3</h3>
+            <p>
+              В этом варианте вы пополняете индивидуальный инвестиционный счёт (ИИС-3) и покупаете
+              ОФЗ, облигации государства. Проценты по облигациям поступают на счёт. В конце срока
+              государство возвращает сумму по условиям выпуска. Пока копите, эти деньги можно снова
+              вкладывать в ОФЗ.
+            </p>
+          </div>
+          <div>
+            <h3>Инфляция + 0%</h3>
+            <p>
+              У ОФЗ-ИН сумму, которую вернут в конце срока, пересчитывают по официальной инфляции. В
+              расчёте мы предполагаем, что вложения после налогов и комиссий ровно покрывают рост
+              цен. Поэтому мы показываем взносы, накопления и пенсию в сегодняшних рублях.
+            </p>
+          </div>
+          <div>
+            <h3>Выплаты из накоплений</h3>
+            <p>
+              Для вывода денег с ИИС-3 обычно нужно закрыть счёт. Чтобы сохранить вычеты, проверьте
+              минимальный срок по вашему счёту. Когда деньги доступны, их можно постепенно тратить
+              по плану выплат.
+            </p>
+          </div>
+        </div>
+        <p className="result-investment-note">
+          В этом сценарии фактические взносы и выплаты растут вместе с ценами. Так на них можно
+          купить столько же, сколько сегодня. Доход по конкретным облигациям зависит от цены
+          покупки, сроков, налогов и комиссий.
+        </p>
+        <button type="button" className="text-button guide-link" onClick={onGuide}>
+          Налоги и ИИС-3
+        </button>
+      </section>
       <MoneyPath result={result} answers={answers} />
       {actions}
       <div className="result-progress">
@@ -136,9 +176,6 @@ export function Result({
           )}
         </dl>
       </div>
-      <p className="plan-assumptions">
-        Государственную пенсию и возможный возврат налогов можно оценить отдельно.
-      </p>
       <details className="calculation-note">
         <summary>Как это рассчитано</summary>
         <dl className="result-formulas">
@@ -163,11 +200,6 @@ export function Result({
           </div>
         </dl>
         <p>Делим накопленный капитал на число выплат. Сумму выплаты округляем вниз до копейки.</p>
-        <p>
-          Это сценарий «инфляция + 0%». Доход от вложений после налогов и комиссий каждый месяц
-          ровно компенсирует рост цен. При подорожании фактические взносы и выплаты растут вместе с
-          ценами, чтобы на них можно было купить столько же, сколько сегодня.
-        </p>
       </details>
     </div>
   );

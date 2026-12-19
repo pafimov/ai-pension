@@ -387,6 +387,7 @@ export function Onboarding({
           <Result
             answers={answers}
             result={result}
+            onGuide={onGuide}
             onTryRequiredContribution={
               canTryRequiredContribution && !saveOpen
                 ? () => {
@@ -417,9 +418,6 @@ export function Onboarding({
                     }}
                   >
                     Изменить цель и срок
-                  </button>
-                  <button type="button" className="text-button" onClick={onGuide}>
-                    Налоги и ИИС-3
                   </button>
                 </div>
               )
