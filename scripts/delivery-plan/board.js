@@ -24,6 +24,9 @@ const stages = [
   'Песочница',
   'Пилот',
   'Доступ',
+  'Подключение',
+  'Сопровождение',
+  'Выплаты',
 ];
 const stageName = (id) => (id === 'AI' ? 'Диалог с ИИ' : stages[id] || 'Этап ' + id);
 const records = $$('.record');
@@ -251,7 +254,9 @@ function openTask(record) {
 }
 $('#copy').onclick = async () => {
   const text =
-    'Начни с README и AGENTS.md. Проверь актуальность ветки и назначение задачи ' +
+    'Начни с README, AGENTS.md и docs/product/vision.md#' +
+    task.dataset.goal +
+    '. Проверь актуальность ветки и назначение задачи ' +
     task.dataset.id +
     ' «' +
     $('#title').textContent +
@@ -311,6 +316,27 @@ $('#update').onsubmit = async (e) => {
     button.disabled = false;
   }
 };
+function showVision(id) {
+  const vision = $('#vision');
+  if (!vision.open) vision.showModal();
+  const chapter = vision.querySelectorAll('.chapter');
+  const target = [...chapter].find((n) => n.id === id);
+  if (target) {
+    const heading = target.querySelector('h3');
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+  } else vision.scrollTop = 0;
+}
+document.addEventListener('click', (event) => {
+  const link = event.target.closest('a[href^="#vision"]');
+  if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  showVision(link.getAttribute('href').slice(1));
+});
+$('#vision').addEventListener('close', () => {
+  if (location.hash.startsWith('#vision')) history.replaceState(null, '', '#board');
+});
 function route() {
   let id;
   try {
@@ -318,6 +344,11 @@ function route() {
   } catch {
     id = 'board';
   }
+  if (id === 'vision' || id.startsWith('vision--')) {
+    showVision(id);
+    return;
+  }
+  if ($('#vision').open) $('#vision').close();
   const selected = records.find((n) => id === 'task-' + n.dataset.id);
   if (!selected && $('#detail').open) $('#detail').close();
   if (selected) {

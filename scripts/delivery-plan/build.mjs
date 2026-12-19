@@ -4,6 +4,8 @@ import { posix } from 'node:path';
 import {
   atomic,
   checkLinks,
+  stageGoals,
+  taskGoal,
   read,
   root,
   digest,
@@ -20,6 +22,7 @@ import { renderDiagrams } from './diagrams.mjs';
 const checking = process.argv.includes('--check');
 const { items, statuses } = load();
 const paths = {
+  vision: 'docs/product/vision.md',
   now: 'docs/architecture.md',
   eng: 'docs/product/plan/engineering.md',
   api: 'docs/api.md',
@@ -41,6 +44,7 @@ const pathsByKey = { ...paths, early: inputs[0], later: inputs[1] };
 const docs = Object.fromEntries(
   Object.entries(paths).map(([k, file]) => [k, markdown(read(file))]),
 );
+const goals = stageGoals(read('docs/product/delivery-plan.md'), docs.vision);
 const specs = [
   'contracts/openapi.json',
   ...['service', 'planner', 'sandbox'].map((n) => 'docs/product/plan/openapi-' + n + '.yaml'),
@@ -138,17 +142,20 @@ function task(item) {
     meta = item.meta;
   const title = esc(item.title),
     stage = item.id.split('.')[0];
+  const goal = taskGoal(item, goals, docs.vision);
   const text = item.body.map((n) => render(n, k)).join('');
   const extra = meta.owner
     ? `<dl><dt>Исполнитель</dt><dd>${esc(meta.owner)}</dd><dt>Область</dt><dd>${esc(meta.scope)}</dd><dt>Ветка</dt><dd>${esc(meta.branch)} · ${esc(meta.base.slice(0, 8))}</dd><dt>${item.state === 'blocked' ? 'Блокировка' : 'Следующий шаг'}</dt><dd>${esc(meta.next)}</dd></dl>`
     : '';
-  return `<div class="record" data-stage="${stage}" data-id="${item.id}" data-state="${item.state}" data-owner="${esc(meta.owner ?? '')}" data-scope="${esc(meta.scope ?? '')}" data-next="${esc(meta.next ?? '')}">
+  return `<div class="record" data-goal="${esc(goal)}" data-stage="${stage}" data-id="${item.id}" data-state="${item.state}" data-owner="${esc(meta.owner ?? '')}" data-scope="${esc(meta.scope ?? '')}" data-next="${esc(meta.next ?? '')}">
  <a href="#task-${item.id}" class="card"><span class="code">${item.id}</span><span class="tag"></span><strong>${title}</strong><span class="footer"><span class="label"></span><span class="arrow" aria-hidden="true">↗</span></span></a>
- <template>${extra}${text}<p><a href="../../${item.file}#${slug(item.id)}">Исходная карточка</a></p></template></div>`;
+ <template><p><a href="#vision--${esc(goal)}">Цель в образе продукта</a></p>${extra}${text}<p><a href="../../${item.file}#${slug(item.id)}">Исходная карточка</a></p></template></div>`;
 }
 const parts = {
   CARDS: cards.map(task).join('\n'),
+  VISION: chapters.vision,
   DOCS: Object.entries(chapters)
+    .filter(([key]) => key !== 'vision')
     .map(([key, v]) => `<article hidden id="${key}">${v}</article>`)
     .join('\n'),
   CSS: read('scripts/delivery-plan/board.css'),

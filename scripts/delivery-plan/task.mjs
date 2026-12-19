@@ -49,6 +49,10 @@ export function change(snapshot, [action, id, owner, scope, next], branch, base)
     )
       throw new Error('Нужен якорь записи в журнале');
     if (!hasEvidence(journal, scope, id)) throw new Error('В записи журнала укажите ID ' + id);
+    if (!journal.get(scope).reviews.length)
+      throw new Error(
+        'В записи журнала нужен абзац «Документация.» со ссылкой или причиной. См. docs/code-review.md',
+      );
     const lines = sources[item.file].split('\n');
     if (!lines[item.line].startsWith('- [ ] **')) throw new Error('Проверьте строку задачи');
     lines[item.line] =

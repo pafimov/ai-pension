@@ -88,6 +88,35 @@ test('доска показывает каждый пункт плана, отк
   expect(errors).toEqual([]);
 });
 
+test('образ продукта открывается с доски и из карточки без потери места', async ({ page }) => {
+  await page.context().setOffline(true);
+  await page.goto(plan.href);
+  const vision = page.locator('#vision');
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 820 });
+    await page.locator('#open-vision').focus();
+    await page.keyboard.press('Enter');
+    await expect(vision).toBeVisible();
+    await expect(vision).toContainText('Автоматическое исполнение');
+    expect(await vision.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#open-vision')).toBeFocused();
+    await page.locator('#query').fill('10.2a');
+    await page.locator('a.card[href="#task-10.2a"]').click();
+    await expect(page.locator('#detail')).toBeVisible();
+    const link = page.locator('#description a[href^="#vision--"]').first();
+    await link.focus();
+    await expect(link).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(vision.getByRole('heading', { name: 'Доступ к деньгам и выплаты' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(link).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#detail')).toBeHidden();
+    await page.locator('#reset').click();
+  }
+});
+
 test('технические разделы показывают схемы офлайн и ведут к серверному Swagger', async ({
   page,
 }) => {
@@ -104,7 +133,7 @@ test('технические разделы показывают схемы оф
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto(`${plan.href}#atlas`);
   const target = page.locator('#atlas');
-  await expect(target.locator('.diagram')).toHaveCount(7);
+  await expect(target.locator('.diagram')).toHaveCount(8);
   const diagram = target.getByRole('button', { name: /Увеличить схему/ }).first();
   await diagram.focus();
   await page.keyboard.press('Enter');

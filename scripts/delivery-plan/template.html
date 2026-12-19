@@ -15,7 +15,7 @@
 </div></header>
 <main class="wrap">
  <section id="board" aria-labelledby="heading">
- <div class="headline"><div><h1 id="heading">Доска задач</h1><p id="subtitle"></p></div>
+ <div class="headline"><div><h1 id="heading">Доска задач</h1><p class="intro"><span id="subtitle"></span><a id="open-vision" href="#vision" aria-haspopup="dialog">Образ продукта</a></p></div>
  <div class="progress"><div><span id="counts"></span><strong id="percent"></strong></div><progress aria-labelledby="counts" id="progress" value="0" max="1">0</progress></div></div>
  <div id="stages" role="group" aria-label="Этапы"></div>
  <select id="mobile-stage" aria-label="Этап проекта"></select>
@@ -45,6 +45,10 @@
  </div></div>
  </section>
 </main>
+<dialog id="vision" aria-labelledby="vision-title">
+ <div class="dhead"><strong id="vision-title">Образ продукта</strong><button class="close" aria-label="Закрыть">×</button></div>
+ <div class="vision-content">@@VISION@@</div>
+</dialog>
 <dialog id="detail" aria-labelledby="title"><div class="dhead"><span class="code" id="number"></span><button aria-label="Закрыть" class="close">×</button></div><div class="pad">
  <h2 id="title"></h2><p id="status"></p>
  <div class="actions"><button id="copy" class="primary">Скопировать поручение</button><button id="edit" class="plain">Изменить статус</button></div>
