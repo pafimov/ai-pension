@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import type { Ref } from 'react';
 import { Login } from '../auth/Login';
 import type { Session } from '../../shared/api/client';
 import { Feedback } from '../../shared/ui/Feedback';
@@ -6,6 +7,9 @@ import type { SaveState } from './usePlanSave';
 
 export function SaveGoalPanel({
   state,
+  busy,
+  continueButtonRef,
+  onContinue,
   onLogin,
   onAccount,
   onClose,
@@ -13,6 +17,9 @@ export function SaveGoalPanel({
   onReview,
 }: {
   state: SaveState;
+  busy: boolean;
+  continueButtonRef: Ref<HTMLButtonElement>;
+  onContinue: () => void;
   onLogin: (session: Session) => void;
   onAccount: () => void;
   onClose: () => void;
@@ -29,15 +36,26 @@ export function SaveGoalPanel({
     state.kind === 'saving' ? 'Сохраняем план' : state.kind === 'saved' ? 'План сохранён' : '';
 
   return (
-    <>
-      <div className={message ? 'save-panel save-confirmation' : 'visually-hidden'}>
-        <p role="status">{message}</p>
-        {state.kind === 'saved' && (
-          <button type="button" className="secondary" onClick={onAccount}>
-            Открыть мою пенсию
-          </button>
-        )}
-      </div>
+    <div className="result-next-step">
+      <p className={message ? undefined : 'visually-hidden'} role="status">
+        {message}
+      </p>
+      {state.kind === 'idle' && (
+        <button
+          type="button"
+          className="action"
+          ref={continueButtonRef}
+          disabled={busy}
+          onClick={onContinue}
+        >
+          Продолжить в кабинете
+        </button>
+      )}
+      {state.kind === 'saved' && (
+        <button type="button" className="action" disabled={busy} onClick={onAccount}>
+          Перейти в кабинет
+        </button>
+      )}
       {(state.kind === 'login' || state.kind === 'failed' || state.kind === 'review') && (
         <section className="save-panel" aria-label="Сохранение плана">
           {state.kind === 'login' && (
@@ -45,12 +63,12 @@ export function SaveGoalPanel({
               <h2 tabIndex={-1} ref={loginTitle}>
                 Войдите, чтобы сохранить план
               </h2>
-              <p>Оценка и параметры будут доступны в личном кабинете.</p>
+              <p>
+                Сохранённый план будет доступен в кабинете. Самостоятельная регистрация пока
+                недоступна.
+              </p>
               <Feedback error={state.error ?? ''} />
-              <Login onLogin={onLogin} embedded />
-              <button type="button" className="secondary" onClick={onClose}>
-                К расчёту
-              </button>
+              <Login onLogin={onLogin} onCancel={onClose} />
             </>
           )}
           {(state.kind === 'failed' || state.kind === 'review') && (
@@ -60,6 +78,7 @@ export function SaveGoalPanel({
               <button
                 type="button"
                 className="secondary"
+                disabled={busy}
                 onClick={state.kind === 'review' ? onReview : onRetry}
               >
                 {state.kind === 'review' ? 'Сверить и пересчитать' : 'Повторить сохранение'}
@@ -68,6 +87,6 @@ export function SaveGoalPanel({
           )}
         </section>
       )}
-    </>
+    </div>
   );
 }

@@ -14,8 +14,9 @@ const paths: Record<Screen, string> = {
   home: '/',
   onboarding: '/plan',
   guide: '/guide',
-  account: '/goals',
+  account: '/profile',
 };
+const accountPaths = [paths.account, '/profile/', '/goals', '/goals/'];
 const titles: Record<Screen, string> = {
   home: 'Личная пенсия',
   onboarding: 'Расчёт личных выплат · Личная пенсия',
@@ -26,12 +27,12 @@ const titles: Record<Screen, string> = {
 function currentScreen(): Screen {
   if (window.location.pathname === paths.onboarding) return 'onboarding';
   if (window.location.pathname === paths.guide) return 'guide';
-  return window.location.pathname === paths.account ? 'account' : 'home';
+  return accountPaths.includes(window.location.pathname) ? 'account' : 'home';
 }
 
 function fromSwagger(): boolean {
   return (
-    window.location.pathname === paths.account &&
+    currentScreen() === 'account' &&
     new URLSearchParams(window.location.search).get('from') === 'swagger'
   );
 }
@@ -51,9 +52,14 @@ export function App() {
   useEffect(() => {
     function restoreScreen() {
       const current = currentScreen();
+      const { pathname, search, hash } = window.location;
+      if (current === 'account' && pathname !== paths.account) {
+        window.history.replaceState(window.history.state, '', paths.account + search + hash);
+      }
       if (current === 'onboarding') setHasStarted(true);
       setScreen(current);
     }
+    restoreScreen();
     window.addEventListener('popstate', restoreScreen);
     return () => {
       window.removeEventListener('popstate', restoreScreen);

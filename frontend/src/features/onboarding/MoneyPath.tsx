@@ -1,14 +1,23 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import type { OnboardingPreview } from '../../shared/api/client';
 import type { Answers } from './answers';
 import { formatDuration, formatMoney, formatMonth } from './answers';
 import './money-path.css';
 
-export function MoneyPath({ result, answers }: { result: OnboardingPreview; answers: Answers }) {
+export function MoneyPath({
+  result,
+  answers,
+  selectedMonth,
+  onSelectMonth,
+}: {
+  result: OnboardingPreview;
+  answers: Answers;
+  selectedMonth: number | null;
+  onSelectMonth: (month: number) => void;
+}) {
   const headingId = useId();
   const dateId = `${headingId}-date`;
   const dateHintId = `${headingId}-date-hint`;
-  const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
   const path = result.money_path;
   const points = path.points;
   const initial = points[0];
@@ -210,7 +219,7 @@ export function MoneyPath({ result, answers }: { result: OnboardingPreview; answ
             value={selected.months_elapsed}
             aria-describedby={dateHintId}
             onChange={(event) => {
-              setSelectedMonth(Number(event.target.value));
+              onSelectMonth(Number(event.target.value));
             }}
           >
             {points.map((point) => (

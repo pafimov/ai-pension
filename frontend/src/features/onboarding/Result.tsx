@@ -7,14 +7,20 @@ import { MoneyPath } from './MoneyPath';
 export function Result({
   answers,
   result,
-  actions,
+  editAction,
+  accountAction,
+  selectedMonth,
+  onSelectMonth,
   onTryRequiredContribution,
   onAcceptProjectedIncome,
   onGuide,
 }: {
   answers: Answers;
   result: OnboardingPreview;
-  actions: ReactNode;
+  editAction: ReactNode;
+  accountAction: ReactNode;
+  selectedMonth: number | null;
+  onSelectMonth: (month: number) => void;
   onTryRequiredContribution: (() => void) | null;
   onAcceptProjectedIncome: (() => void) | null;
   onGuide: () => void;
@@ -41,12 +47,15 @@ export function Result({
   return (
     <div className="result-overview">
       <div className="result-hero">
-        <div>
-          <p className="result-payout-label">Личная пенсия из накоплений в месяц</p>
-          <strong className="result-hero-value">
-            {formatMoney(result.projected_monthly_income)}
-          </strong>
-          <p className="result-payout-unit">В сегодняшних рублях</p>
+        <div className="result-hero-heading">
+          <div>
+            <p className="result-payout-label">Личная пенсия из накоплений в месяц</p>
+            <strong className="result-hero-value">
+              {formatMoney(result.projected_monthly_income)}
+            </strong>
+            <p className="result-payout-unit">В сегодняшних рублях</p>
+          </div>
+          {editAction}
         </div>
         <dl className="result-facts">
           <div>
@@ -112,12 +121,19 @@ export function Result({
             <div className="result-options">
               {onTryRequiredContribution && required !== null && (
                 <button type="button" className="action" onClick={onTryRequiredContribution}>
-                  Проверить со взносом {formatMoney(required)}
+                  <span>
+                    Проверить со взносом{' '}
+                    <span className="result-amount">{formatMoney(required)}</span>
+                  </span>
                 </button>
               )}
               {onAcceptProjectedIncome && (
                 <button type="button" className="secondary" onClick={onAcceptProjectedIncome}>
-                  Принять {formatMoney(result.projected_monthly_income)} в месяц
+                  Принять{' '}
+                  <span className="result-amount">
+                    {formatMoney(result.projected_monthly_income)}
+                  </span>{' '}
+                  в месяц
                 </button>
               )}
             </div>
@@ -129,7 +145,12 @@ export function Result({
           Выплаты начинаются в этом месяце. В расчёт входят только стартовые накопления.
         </p>
       )}
-      <MoneyPath result={result} answers={answers} />
+      <MoneyPath
+        result={result}
+        answers={answers}
+        selectedMonth={selectedMonth}
+        onSelectMonth={onSelectMonth}
+      />
       <section className="result-investments" aria-labelledby="result-investments-title">
         <h2 id="result-investments-title">Как устроены накопления и выплаты</h2>
         <div className="result-investment-steps">
@@ -153,9 +174,9 @@ export function Result({
           <div>
             <h3>ИИС-3 и вычет</h3>
             <p>
-              За взносы на ИИС-3 можно вернуть часть уплаченного подоходного налога. Чтобы сохранить
-              вычет, держите счёт открытым минимум <strong>5 лет</strong>, если открыли его в
-              2024–2026 годах. Для вывода денег обычно нужно закрыть счёт.
+              За взносы на ИИС-3 можно вернуть часть уплаченного подоходного налога. Минимальный
+              срок для льгот зависит от года открытия счёта. Если закрыть счёт раньше и забрать
+              деньги, налоговые льготы теряются.
             </p>
           </div>
         </div>
@@ -163,7 +184,6 @@ export function Result({
           Налоги и ИИС-3
         </button>
       </section>
-      {actions}
       <div className="result-progress">
         <div className="result-progress-label">
           <span>Капитал к началу выплат</span>
@@ -236,6 +256,7 @@ export function Result({
           ))}
         <p>Делим накопленный капитал на число выплат.</p>
       </details>
+      {accountAction}
     </div>
   );
 }

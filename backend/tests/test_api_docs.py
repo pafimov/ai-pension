@@ -9,7 +9,7 @@ pytestmark = pytest.mark.django_db
 DOCS = "/api/v1/docs"
 SCHEMA = "/api/v1/openapi.json"
 BUNDLE = "/api/v1/docs/assets/ninja/swagger-ui-bundle.js"
-LOGIN = "/goals?from=swagger"
+LOGIN = "/profile?from=swagger"
 
 
 @pytest.mark.parametrize(

@@ -5,10 +5,10 @@ import type { Session } from '../../shared/api/client';
 import { Feedback } from '../../shared/ui/Feedback';
 export function Login({
   onLogin,
-  embedded = false,
+  onCancel,
 }: {
   onLogin: (session: Session) => void;
-  embedded?: boolean;
+  onCancel?: () => void;
 }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,13 +30,14 @@ export function Login({
       setBusy(false);
     }
   }
+  const submitButton = <button disabled={busy}>{busy ? 'Входим' : 'Войти'}</button>;
   const form = (
     <form
       onSubmit={(event) => {
         void submit(event);
       }}
     >
-      {!embedded && (
+      {!onCancel && (
         <p>Самостоятельная регистрация пока недоступна. Рассчитать пенсию можно без аккаунта.</p>
       )}
       <label>
@@ -54,10 +55,19 @@ export function Login({
         />
       </label>
       <Feedback error={error} />
-      <button disabled={busy}>{busy ? 'Входим' : 'Войти'}</button>
+      {onCancel ? (
+        <div className="save-login-actions">
+          {submitButton}
+          <button type="button" className="secondary" disabled={busy} onClick={onCancel}>
+            К расчёту
+          </button>
+        </div>
+      ) : (
+        submitButton
+      )}
     </form>
   );
-  return embedded ? (
+  return onCancel ? (
     form
   ) : (
     <section className="card login" aria-labelledby="login-title">

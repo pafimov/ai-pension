@@ -235,7 +235,7 @@ export function SavingsFields({
         field="savings"
         label="Уже накоплено на пенсию, ₽"
         placeholder="0"
-        hint="Деньги, которые готовы направить на эту цель."
+        hint="Деньги из текущих накоплений, которые готовы направить на эту цель."
       />
       <AmountField
         answers={answers}
@@ -275,8 +275,8 @@ export function SavingsFields({
           {checking ? 'Проверяем' : 'Рассчитать остаток'}
         </button>
         {budget !== null && (
-          <p className="budget-hint" role="status">
-            Остаётся после расходов {formatMoney(budget)} в месяц.
+          <p className="budget-result" role="status">
+            Остаётся после расходов <strong>{formatMoney(budget)}</strong> в месяц.
           </p>
         )}
       </details>

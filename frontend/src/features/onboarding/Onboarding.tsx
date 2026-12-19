@@ -104,14 +104,18 @@ export function Onboarding({
   const [result, setResult] = useState<OnboardingPreview | null>(() =>
     seed?.kind === 'saved' ? seed.plan.estimate : null,
   );
+  const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
   const [error, setError] = useState<ErrorNotice | null>(null);
   const [busy, setBusy] = useState<BudgetMode | null>(null);
   const running = useRef(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const fieldsRef = useRef<HTMLFieldSetElement>(null);
   const requestErrorRef = useRef<HTMLParagraphElement>(null);
-  const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const continueButtonRef = useRef<HTMLButtonElement>(null);
   const restoreSaveFocus = useRef(false);
+  const continueAfterSave = useRef(false);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreEditFocus = useRef(false);
   const editFocus = useRef<Field | null>(null);
   const {
     state: saveState,
@@ -127,7 +131,10 @@ export function Onboarding({
       const input = field
         ? fieldsRef.current?.querySelector<HTMLInputElement>(`[data-answer="${field}"]`)
         : null;
-      if (input) input.focus();
+      if (step === 'result' && restoreEditFocus.current) {
+        restoreEditFocus.current = false;
+        editButtonRef.current?.focus({ preventScroll: true });
+      } else if (input) input.focus();
       else titleRef.current?.focus({ preventScroll: true });
     }
   }, [active, result, step]);
@@ -144,9 +151,17 @@ export function Onboarding({
   useEffect(() => {
     if (saveState.kind === 'idle' && restoreSaveFocus.current) {
       restoreSaveFocus.current = false;
-      saveButtonRef.current?.focus();
+      continueButtonRef.current?.focus();
     }
   }, [saveState.kind]);
+
+  useEffect(() => {
+    if (!active) continueAfterSave.current = false;
+    if (saveState.kind === 'saved' && continueAfterSave.current) {
+      continueAfterSave.current = false;
+      onAccount();
+    }
+  }, [active, onAccount, saveState.kind]);
 
   function go(next: Step) {
     setError(null);
@@ -159,6 +174,7 @@ export function Onboarding({
       setBudgetOpen(editing.budgetOpen);
       setBudget(editing.budget);
       setEditing(null);
+      restoreEditFocus.current = true;
       go('result');
     } else if (step === 'savings') {
       go('goal');
@@ -185,10 +201,11 @@ export function Onboarding({
     }
   }
 
-  function edit(next: FormStep, field?: Field) {
+  function edit(field?: Field) {
+    continueAfterSave.current = false;
     setEditing({ answers, budgetOpen, budget });
     editFocus.current = field ?? null;
-    go(next);
+    go('goal');
   }
 
   async function reportFailure(cause: unknown, action: string) {
@@ -230,6 +247,7 @@ export function Onboarding({
 
   async function calculate(candidate: Answers, acceptProjectedIncome = false) {
     if (running.current) return;
+    continueAfterSave.current = false;
     const goalError = validateGoal(candidate);
     if (goalError) {
       setStep('goal');
@@ -331,6 +349,7 @@ export function Onboarding({
   }
 
   function closeSave() {
+    continueAfterSave.current = false;
     restoreSaveFocus.current = true;
     setSaveState({ kind: 'idle' });
   }
@@ -352,8 +371,11 @@ export function Onboarding({
   function requestSave() {
     if (!saveInput) return;
     const user = session?.user?.username;
-    if (user && (!seedOwner || user === seedOwner)) void save(saveInput, user);
-    else setSaveState(seedOwner ? { kind: 'login', user: seedOwner } : { kind: 'login' });
+    if (user && (!seedOwner || user === seedOwner)) {
+      void save(saveInput, user);
+    } else {
+      setSaveState(seedOwner ? { kind: 'login', user: seedOwner } : { kind: 'login' });
+    }
   }
 
   function signInForSave(next: Session) {
@@ -389,27 +411,7 @@ export function Onboarding({
     requiredContribution !== '0.00' &&
     decimalAmount(requiredContribution) !== null &&
     (result.monthly_budget === null || !exceedsAmount(requiredContribution, result.monthly_budget));
-  const saveAction = (
-    <button
-      type="button"
-      className={hasShortfall ? 'secondary' : 'action'}
-      ref={saveButtonRef}
-      onClick={requestSave}
-    >
-      Сохранить план
-    </button>
-  );
-  const changeFundsAction = (
-    <button
-      type="button"
-      className={hasShortfall && !canTryRequiredContribution ? 'action' : 'secondary'}
-      onClick={() => {
-        edit('savings', startsNow ? 'savings' : 'contribution');
-      }}
-    >
-      {startsNow ? 'Изменить накопления' : 'Изменить взнос'}
-    </button>
-  );
+  const title = editing ? 'Изменить параметры' : titles[step];
 
   return (
     <section className="journey" aria-labelledby="journey-title">
@@ -425,24 +427,26 @@ export function Onboarding({
               >
                 <span aria-hidden="true">←</span> {editing ? 'К расчёту' : 'Назад'}
               </button>
-              <span>{editing ? 'Изменение плана' : `Шаг ${step === 'goal' ? '1' : '2'} из 2`}</span>
               {!editing && (
-                <progress aria-label="Шаги до расчёта" value={step === 'goal' ? 1 : 2} max={2} />
+                <>
+                  <span>{`Шаг ${step === 'goal' ? '1' : '2'} из 2`}</span>
+                  <progress aria-label="Шаги до расчёта" value={step === 'goal' ? 1 : 2} max={2} />
+                </>
               )}
             </div>
           </>
         )}
         <h1 id="journey-title" tabIndex={-1} ref={titleRef}>
-          {titles[step]}
+          {title}
         </h1>
-        {step === 'goal' && (
+        {step === 'goal' && !editing && (
           <p className="step-description">
             {seed?.kind === 'review' && seed.inputs.money_basis === 'future'
               ? 'Прежняя цель была в будущих рублях. Укажите подходящую сумму в сегодняшних рублях.'
               : 'Выберите размер личной пенсии и срок выплат из своих накоплений.'}
           </p>
         )}
-        {step === 'savings' && (
+        {step === 'savings' && !editing && (
           <p className="step-description">
             Достаточно указать накопленную сумму и посильный взнос.
           </p>
@@ -452,20 +456,25 @@ export function Onboarding({
         <>
           {requestError}
           {recalculating && <p role="status">Пересчитываем план</p>}
-          <SaveGoalPanel
-            state={recalculating ? { kind: 'idle' } : saveState}
-            onLogin={signInForSave}
-            onAccount={onAccount}
-            onClose={closeSave}
-            onRetry={requestSave}
-            onReview={() => {
-              edit('goal');
-            }}
-          />
           <Result
             answers={answers}
             result={result}
+            selectedMonth={selectedMonth}
+            onSelectMonth={setSelectedMonth}
             onGuide={onGuide}
+            editAction={
+              <button
+                type="button"
+                className="secondary"
+                ref={editButtonRef}
+                disabled={saveBlocked}
+                onClick={() => {
+                  edit();
+                }}
+              >
+                Изменить параметры
+              </button>
+            }
             onAcceptProjectedIncome={
               canAcceptIncome && !saveBlocked
                 ? () => {
@@ -476,55 +485,59 @@ export function Onboarding({
             onTryRequiredContribution={
               canTryRequiredContribution && !saveBlocked
                 ? () => {
-                    edit('savings', 'contribution');
+                    edit('contribution');
                     change('contribution', requiredContribution);
                   }
                 : null
             }
-            actions={
-              !saveBlocked && (
-                <div className="result-actions">
-                  {hasShortfall ? (
-                    <>
-                      {changeFundsAction}
-                      {saveState.kind === 'idle' && saveAction}
-                    </>
-                  ) : (
-                    <>
-                      {saveState.kind === 'idle' && saveAction}
-                      {changeFundsAction}
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => {
-                      edit('goal');
-                    }}
-                  >
-                    Изменить цель и срок
-                  </button>
-                </div>
-              )
+            accountAction={
+              <SaveGoalPanel
+                state={saveState}
+                busy={busy !== null}
+                continueButtonRef={continueButtonRef}
+                onContinue={() => {
+                  continueAfterSave.current = true;
+                  requestSave();
+                }}
+                onLogin={signInForSave}
+                onAccount={onAccount}
+                onClose={closeSave}
+                onRetry={requestSave}
+                onReview={() => {
+                  edit();
+                }}
+              />
             }
           />
         </>
       ) : (
         <form className="journey-form" noValidate onSubmit={(event) => void submit(event)}>
           <div className="journey-body">
-            <fieldset className="plan-fields" ref={fieldsRef} disabled={busy !== null}>
-              <legend className="visually-hidden">{titles[step]}</legend>
-              {step === 'goal' && <GoalFields {...commonFields} onDuration={changeDuration} />}
-              {step === 'savings' && (
-                <SavingsFields
-                  {...commonFields}
-                  budgetOpen={budgetOpen}
-                  onBudgetOpen={changeBudgetOpen}
-                  onCheckBudget={() => void checkBudget()}
-                  budget={budget}
-                  checking={busy === 'budget'}
-                  locked={busy !== null}
-                />
+            <fieldset
+              className={editing ? 'plan-fields plan-fields-edit' : 'plan-fields'}
+              ref={fieldsRef}
+              disabled={busy !== null}
+            >
+              <legend className="visually-hidden">{title}</legend>
+              {(step === 'goal' || editing) && (
+                <div className="plan-step">
+                  {editing && <h2>Шаг 1. {titles.goal}</h2>}
+                  <GoalFields {...commonFields} onDuration={changeDuration} />
+                </div>
+              )}
+              {(step === 'savings' || editing) && (
+                <div className="plan-step">
+                  {editing && <h2>Шаг 2. {titles.savings}</h2>}
+                  <SavingsFields
+                    {...commonFields}
+                    budgetOpen={budgetOpen}
+                    onBudgetOpen={changeBudgetOpen}
+                    onCheckBudget={() => void checkBudget()}
+                    budget={budget}
+                    checking={busy === 'budget'}
+                    locked={busy !== null}
+                  />
+                </div>
               )}
               {requestError}
               <div className="journey-actions">
@@ -539,7 +552,7 @@ export function Onboarding({
                 </button>
               </div>
             </fieldset>
-            <Review answers={answers} />
+            {!editing && <Review answers={answers} />}
           </div>
         </form>
       )}
