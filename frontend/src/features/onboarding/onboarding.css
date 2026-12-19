@@ -642,20 +642,11 @@ progress::-moz-progress-bar {
   line-height: 1.35;
 }
 
-.result-investment-steps p,
-.result-investment-note {
+.result-investment-steps p {
+  margin-top: 0.4rem;
   color: var(--muted);
   font-size: 0.91rem;
   line-height: 1.55;
-}
-
-.result-investment-steps p {
-  margin-top: 0.4rem;
-}
-
-.result-investment-note {
-  max-width: 70ch;
-  margin-top: 0.9rem;
 }
 
 .calculation-note {

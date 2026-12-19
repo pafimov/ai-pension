@@ -28,6 +28,7 @@ PositiveMoney = Annotated[
     BeforeValidator(money_is_string, json_schema_input_type=MoneyText),
 ]
 PayoutMonths = Annotated[int, Field(strict=True, ge=1, le=1200)]
+InflationScenario = Literal["cbr-2026-12-18"]
 
 
 class GoalInput(Schema):
@@ -109,6 +110,7 @@ class OnboardingPreviewInput(Confirmation):
     contribution_mode: Literal["direct"] | None = None
     take_home_income: Money | None = None
     monthly_expenses: Money | None = None
+    inflation_scenario: InflationScenario | None = None
 
     @property
     def monthly_budget(self) -> Decimal | None:
@@ -169,6 +171,8 @@ class OnboardingPreview(Schema):
     monthly_income_shortfall: str
     capital_progress_percent: int
     money_path: MoneyPath
+    annual_inflation_percent: str | None = None
+    inflation_scenario: InflationScenario | None = None
 
 
 class Error(Schema):

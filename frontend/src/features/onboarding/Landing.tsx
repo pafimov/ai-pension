@@ -7,10 +7,11 @@ const pensionExample = {
   payoutYears: 20,
   target: '120000',
   savings: '1200000',
-  contribution: '80000',
-  projectedCapital: '25200000',
-  monthlyPayout: '105000',
-  requiredContribution: '92000',
+  contribution: '126000',
+  contributionsInTodaysRubles: '24050562.40',
+  projectedCapital: '25250562.40',
+  monthlyPayout: '105210.67',
+  requiredContribution: '144595.38',
 };
 
 export function Landing({
@@ -23,7 +24,8 @@ export function Landing({
   onGuide: () => void;
 }) {
   const { accumulationYears, payoutYears, target, savings, contribution } = pensionExample;
-  const { projectedCapital, monthlyPayout, requiredContribution } = pensionExample;
+  const { projectedCapital, monthlyPayout, requiredContribution, contributionsInTodaysRubles } =
+    pensionExample;
   const accumulationMonths = accumulationYears * 12;
   const payoutMonths = payoutYears * 12;
 
@@ -41,7 +43,7 @@ export function Landing({
             <p>
               Базовый сценарий предполагает, что накопления сохраняют покупательную способность. Для
               этого доход от вложений после налогов и комиссий должен покрывать инфляцию. Расчёт
-              использует ваши суммы и сроки.
+              использует инфляцию 4% в год на весь срок.
             </p>
           </div>
           <div className="landing-actions">
@@ -116,8 +118,8 @@ export function Landing({
                 <dt>Сколько накопится</dt>
                 <dd>
                   <span>
-                    {formatMoney(savings)} + {accumulationMonths} взносов по{' '}
-                    {formatMoney(contribution)}
+                    {formatMoney(savings)} + {formatMoney(contributionsInTodaysRubles)} взносов в
+                    сегодняшних рублях
                   </span>
                   <strong>{formatMoney(projectedCapital)}</strong>
                 </dd>
@@ -135,16 +137,17 @@ export function Landing({
                 <dt>Какой взнос нужен для цели</dt>
                 <dd>
                   <span>
-                    ({formatMoney(target)} × {payoutMonths} месяцев − {formatMoney(savings)}) ÷{' '}
-                    {accumulationMonths} месяцев
+                    Взнос на {formatMoney(target)} в месяц на {payoutMonths} месяцев с учётом уже
+                    накопленных {formatMoney(savings)} и инфляции
                   </span>
                   <strong>{formatMoney(requiredContribution)} в месяц</strong>
                 </dd>
               </div>
             </dl>
             <p>
-              Выплату округляем вниз до копейки. Взнос для цели округляем вверх. В результате можно
-              сверить формулы и остаток на контрольных датах.
+              Переводим {accumulationMonths} взносов по {formatMoney(contribution)} в сегодняшние
+              рубли и прибавляем стартовые накопления. Выплату округляем вниз до копейки, а взнос
+              для цели округляем вверх.
             </p>
           </section>
           <div className="landing-method">
@@ -152,9 +155,9 @@ export function Landing({
               <h3 id="landing-inflation-title">Что значат сегодняшние рубли</h3>
               <p>
                 {formatMoney(target)} в сегодняшних рублях означают то, что можно купить на эту
-                сумму сейчас. Расчёт ведётся в сегодняшних ценах на весь срок. При росте цен тот же
-                результат получится, если чистый доход от вложений каждый месяц ровно компенсирует
-                рост цен, а фактические взносы и выплаты растут вместе с ценами.
+                сумму сейчас. По плану выплаты растут вместе с ценами, а ежемесячный взнос остаётся
+                фиксированным. Расчёт учитывает, что с ростом цен на тот же взнос можно купить
+                меньше.
               </p>
             </section>
             <section aria-labelledby="landing-data-title">
