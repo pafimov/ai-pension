@@ -276,7 +276,7 @@ const technicalLinks = {
     <p>Если вход ещё не выполнен, ссылка Swagger откроет форму входа для сотрудников.</p></nav>`,
   atlas: `<nav class="demo-api" aria-label="Технические материалы">${liveSwagger('demo-primary')}<a href="#now">Архитектура текущей версии</a></nav>
     <nav class="section-jumps" aria-label="Схемы архитектуры"><a href="#atlas--участники-и-источники">Участники</a><a href="#atlas--контейнеры-и-прикладные-модули">Контейнеры</a><a href="#atlas--данные-и-воспроизводимость">Модель данных</a><a href="#atlas--развёртывание-контроль-и-выпуск">Развёртывание</a></nav>`,
-  now: `<nav class="demo-api" aria-label="Технические материалы">${liveSwagger('demo-primary')}<a href="#eng">Схемы и API</a><a href="#atlas">Целевая архитектура</a></nav>`,
+  now: `<nav class="demo-api" aria-label="Технические материалы">${liveSwagger('demo-primary')}<a href="#now--база-данных-postgresql">База данных PostgreSQL</a><a href="#eng">Схемы и API</a><a href="#atlas">Целевая архитектура</a></nav>`,
 };
 
 function renderSection(id) {

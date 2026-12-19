@@ -179,6 +179,11 @@ test('opens a saved baseline estimate with its original figures and assumptions'
   await signIn(page);
   const forecast = page.getByRole('region', { name: 'Прогноз личной пенсии' });
   await expect(forecast.getByText('Обновите оценку', { exact: true })).toBeVisible();
+  const chat = page.getByRole('region', { name: 'Чат о вашем плане' });
+  await chat.getByRole('button', { name: 'Хватает ли моего взноса?', exact: true }).press('Enter');
+  await expect(chat.getByRole('log', { name: 'История разговора' })).toContainText(
+    /Сверьте исходные данные/i,
+  );
   await forecast.getByRole('button', { name: 'Открыть расчёт', exact: true }).click();
   const summary = page.locator('.result-hero');
   await expect(summary.getByText(/^8\s000\s₽$/)).toBeVisible();
@@ -245,14 +250,24 @@ test('saves and replaces one plan, restores its exact estimate and fits the cabi
   const next = page.getByRole('region', { name: 'Ближайший шаг' });
   await expect(next.getByText('Ближайший плановый взнос', { exact: true })).toBeVisible();
   await expect(next.getByRole('button', { name: /Проверить взнос 10\s214,07\s₽/ })).toBeVisible();
-  const questions = page.getByRole('region', { name: 'Вопросы о вашем плане' });
-  const firstQuestion = questions.getByText('Когда начнутся выплаты?', { exact: true });
+  const chat = page.getByRole('region', { name: 'Чат о вашем плане' });
+  const conversation = chat.getByRole('log', { name: 'История разговора' });
+  await expect(chat.locator('details, summary')).toHaveCount(0);
+  const firstQuestion = chat.getByRole('button', { name: 'Когда начнутся выплаты?', exact: true });
   await firstQuestion.press('Enter');
-  await expect(questions.getByText(/Прогноз личной пенсии составляет 7\s832,33\s₽/)).toBeVisible();
-  await firstQuestion.press('Enter');
-  await expect(
-    questions.getByText(/Прогноз личной пенсии составляет 7\s832,33\s₽/),
-  ).not.toBeVisible();
+  await expect(firstQuestion).toBeFocused();
+  await expect(conversation).toContainText(
+    /Когда начнутся выплаты\?.*Прогноз личной пенсии составляет 7\s832,33\s₽/s,
+  );
+  const secondQuestion = chat.getByRole('button', {
+    name: 'Хватает ли моего взноса?',
+    exact: true,
+  });
+  await secondQuestion.click();
+  await expect(secondQuestion).toBeFocused();
+  await expect(conversation).toContainText(
+    /Когда начнутся выплаты\?.*Прогноз личной пенсии составляет 7\s832,33\s₽.*Хватает ли моего взноса\?.*нужен взнос 10\s214,07\s₽/s,
+  );
   expect(calculations).toBe(1);
 
   await page.getByRole('button', { name: 'Открыть расчёт', exact: true }).click();

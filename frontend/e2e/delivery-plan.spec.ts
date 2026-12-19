@@ -59,6 +59,33 @@ test('технические разделы показывают схемы оф
   await expect(
     engineering.getByRole('link', { name: 'Проектный Swagger', exact: true }),
   ).toHaveAttribute('href', 'swagger.html#2');
+  await page.getByLabel('Перейти к разделу').selectOption('now');
+  const current = page.locator('#now');
+  const database = current.getByRole('link', { name: 'База данных PostgreSQL', exact: true });
+  const databaseAnchor = '#now--база-данных-postgresql';
+  await expect(database).toHaveAttribute('href', databaseAnchor);
+  await database.click();
+  await expect(page).toHaveURL(new URL(databaseAnchor, plan).href);
+  await expect(current.getByRole('heading', { name: 'База данных PostgreSQL' })).toBeVisible();
+  await expect(current.locator('.diagram')).toHaveCount(4);
+  for (const title of [
+    'Владельцы и версии планов',
+    'Учётные записи и права',
+    'Сессии, защита входа и миграции',
+  ]) {
+    const image = current.getByRole('img', { name: title, exact: true });
+    await expect
+      .poll(() =>
+        image.evaluate((element) =>
+          element instanceof HTMLImageElement ? element.naturalWidth : 0,
+        ),
+      )
+      .toBeGreaterThan(0);
+  }
+  await expect(
+    current.getByRole('cell', { name: 'pension_goalrevision', exact: true }),
+  ).toBeVisible();
+  await expect(current.getByRole('cell', { name: 'django_migrations', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(errors).toEqual([]);
   expect(requests).toEqual([]);

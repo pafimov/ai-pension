@@ -1,6 +1,7 @@
 import type { SavedPlan } from '../../shared/api/client';
 import { decimalAmount, formatDuration, formatMoney, formatMonth } from '../../shared/ui/amounts';
 import type { JourneySeed } from '../onboarding/answers';
+import { PlanChat } from './PlanChat';
 
 const statusText: Record<SavedPlan['status'], string> = {
   covered: 'По оценке цель покрывается',
@@ -46,6 +47,13 @@ export function PlanSummary({
         ? `К началу выплат нужно добавить ${formatMoney(estimate.capital_shortfall)} к накоплениям.`
         : 'Проверьте, как на выплату повлияет другая дата или сумма цели.';
   }
+
+  const contributionAnswer =
+    plan.status === 'update_needed'
+      ? 'Сверьте исходные данные, чтобы узнать, хватает ли взноса сейчас.'
+      : plan.status === 'covered'
+        ? `При взносе ${contribution} по оценке накоплений хватит на выбранную выплату.`
+        : nextStep;
 
   return (
     <div className="cabinet-plan">
@@ -129,26 +137,13 @@ export function PlanSummary({
         </button>
       </section>
 
-      <section className="cabinet-questions" aria-labelledby="cabinet-questions-title">
-        <h2 id="cabinet-questions-title">Вопросы о вашем плане</h2>
-        <details>
-          <summary>Когда начнутся выплаты?</summary>
-          <p>
-            Первая выплата запланирована на {payoutMonth}. Прогноз личной пенсии составляет {payout}{' '}
-            в месяц.
-          </p>
-        </details>
-        <details>
-          <summary>Хватает ли моего взноса?</summary>
-          <p>
-            {plan.status === 'update_needed'
-              ? 'Сверьте исходные данные, чтобы узнать, хватает ли взноса сейчас.'
-              : plan.status === 'covered'
-                ? `При взносе ${contribution} по оценке накоплений хватит на выбранную выплату.`
-                : nextStep}
-          </p>
-        </details>
-      </section>
+      <PlanChat
+        key={`${plan.id}:${plan.saved_at}:${plan.status}`}
+        answers={{
+          payout: `Первая выплата запланирована на ${payoutMonth}. Прогноз личной пенсии составляет ${payout} в месяц.`,
+          contribution: contributionAnswer,
+        }}
+      />
     </div>
   );
 }
