@@ -7,8 +7,10 @@ test('Swagger направляет на вход и возвращает к до
   const username = process.env['E2E_STAFF_USERNAME'];
   const password = process.env['E2E_STAFF_PASSWORD'];
   if (!username || !password) {
-    test.skip(true, 'Для Swagger нужен тестовый аккаунт сотрудника');
-    return;
+    throw new Error('Для Swagger нужен тестовый сотрудник. Запустите make e2e.');
+  }
+  if (username === process.env['E2E_USERNAME']) {
+    throw new Error('Сотруднику и владельцу плана нужны разные учётные записи.');
   }
 
   const docsUrl = new URL('/api/v1/docs', baseURL);

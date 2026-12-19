@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,6 +25,12 @@ function mermaidBundle() {
       ],
       { encoding: 'utf8' },
     ).trim();
+    const bytes = readFileSync(join(directory, archive));
+    if (
+      createHash('sha512').update(bytes).digest('base64') !==
+      'n34QPDPEKmaeCG4WDMGy0OT6PSyxKCfy2pJgShP+Qow2KLrvWjclwbc3yXfSIf4BanqWEhQEpngWwNp/XhZt6w=='
+    )
+      throw new Error('Проверьте пакет Mermaid');
     return execFileSync('tar', ['-xOf', join(directory, archive), 'package/dist/mermaid.min.js'], {
       encoding: 'utf8',
       maxBuffer: 8 * 1024 * 1024,
@@ -53,13 +60,15 @@ export async function renderDiagrams(sources) {
         securityLevel: 'strict',
         htmlLabels: false,
         theme: 'base',
+        deterministicIds: true,
+        deterministicIDSeed: 'pension',
         themeVariables: {
           fontFamily: 'system-ui, sans-serif',
-          primaryColor: '#edf4ff',
-          primaryBorderColor: '#7d9dc9',
+          primaryColor: '#e5f5f2',
+          primaryBorderColor: '#529c90',
           primaryTextColor: '#17263a',
           secondaryColor: '#f1f8f6',
-          lineColor: '#3d649c',
+          lineColor: '#497a77',
         },
       });
       const diagrams = [];

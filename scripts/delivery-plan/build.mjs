@@ -1,326 +1,168 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { moves } from './task.mjs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { posix } from 'node:path';
+import {
+  atomic,
+  checkLinks,
+  read,
+  root,
+  digest,
+  inputs,
+  htmlFile,
+  load,
+  markdown,
+  raw,
+  slug,
+} from './plan.mjs';
+import { renderer, escape as esc } from './render.mjs';
 import { renderDiagrams } from './diagrams.mjs';
 
-const root = new URL('../../', import.meta.url);
-const requireFrontend = createRequire(new URL('frontend/package.json', root));
-const parser = requireFrontend('prettier/plugins/markdown').parsers.markdown;
-const read = (file) => readFileSync(new URL(file, root), 'utf8');
-const outputDirectory = new URL('artifacts/delivery-plan/', root);
-const app = new URL(process.env.DEMO_APP_URL ?? 'http://localhost:8080');
-if (!['http:', 'https:'].includes(app.protocol) || app.username || app.password) {
-  throw new Error('DEMO_APP_URL должен указывать на HTTP(S)-адрес приложения без учётных данных.');
-}
-const swaggerUrl = new URL('/api/v1/docs', app).href;
-const schemaUrl = new URL('/api/v1/openapi.json', app).href;
-
+const checking = process.argv.includes('--check');
+const { items, statuses } = load();
 const paths = {
-  start: 'docs/product/delivery-plan.md',
-  briefs: 'docs/product/plan/demos.md',
-  early: 'docs/product/plan/first-release.md',
-  later: 'docs/product/plan/expansion.md',
-  screens: 'docs/product/plan/screens.md',
-  eng: 'docs/product/plan/engineering.md',
-  atlas: 'docs/product/delivery-architecture.md',
-  work: 'docs/agent-workflow.md',
-  skill: '.agents/skills/pension-ux/SKILL.md',
-  journey: 'docs/product/customer-experience.md',
   now: 'docs/architecture.md',
-  snap: 'docs/adr/005-scenario-snapshots-and-versions.md',
-  data: 'docs/product/stage-0/long-horizon-example.md',
-  rest: 'docs/product/backlog.md',
+  eng: 'docs/product/plan/engineering.md',
+  api: 'docs/api.md',
+  ops: 'docs/operations.md',
+  atlas: 'docs/product/delivery-architecture.md',
+  core: 'docs/product/accumulation-demo.md',
+  sandbox: 'docs/product/sandbox-test-plan.md',
+  ...[
+    '001-stack',
+    '002-money-and-auth',
+    '003-fixed-basket-fixture',
+    '004-onboarding-preview',
+    '005-scenario-snapshots-and-versions',
+    '006-single-retirement-goal',
+  ].reduce((out, f, i) => ({ ...out, ['adr' + (i + 1)]: 'docs/adr/' + f + '.md' }), {}),
 };
-const demoIds = Array.from({ length: 8 }, (_, index) => `d${index}`);
-const sectionIds = [
-  'start',
-  ...demoIds,
-  'briefs',
-  'early',
-  'later',
-  'screens',
-  'eng',
-  'atlas',
-  'work',
-  'skill',
-  'journey',
-  'now',
-  'snap',
-  'data',
-  'rest',
-];
-const contractViewers = {
-  'contracts/openapi.json': swaggerUrl,
-  'docs/product/plan/openapi-service.yaml': 'swagger.html#1',
-  'docs/product/plan/openapi-planner.yaml': 'swagger.html#2',
-  'docs/product/plan/openapi-sandbox.yaml': 'swagger.html#3',
-};
-const escape = (value) =>
-  String(value).replace(
-    /[&<>"']/g,
-    (char) =>
-      ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;',
-      })[char],
-  );
-const raw = (node) => node.value ?? (node.children ?? []).map(raw).join('');
-const slug = (heading) =>
-  heading
-    .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
-    .replace(/\s/g, '-');
-
-const diagramSources = [];
+const plans = ['early', 'later'];
+const pathsByKey = { ...paths, early: inputs[0], later: inputs[1] };
 const docs = Object.fromEntries(
-  Object.entries(paths).map(([id, filename]) => {
-    const { children } = parser.parse(read(filename).replace(/^---\n[\s\S]*?\n---\n+/, ''), {});
-    const anchors = new Set();
-    let title = filename;
-    for (const node of children) {
-      if (node.type === 'heading') {
-        title = raw(node);
-        const base = slug(title);
-        let suffix = 0;
-        let anchor = base;
-        while (anchors.has(anchor)) anchor = `${base}-${++suffix}`;
-        anchors.add(anchor);
-        node.anchor = anchor;
-      }
-      if (node.type === 'code' && node.lang === 'mermaid') {
-        node.title = title;
-        diagramSources.push({ source: node.value, file: filename, title });
-      }
-    }
-    return [id, { children, anchors }];
-  }),
+  Object.entries(paths).map(([k, file]) => [k, markdown(read(file))]),
 );
-const diagrams = await renderDiagrams(diagramSources);
-
-const demos = {};
-const briefs = [];
-let current = briefs;
-for (const node of docs.briefs.children) {
-  if (node.type === 'heading' && node.depth === 2) {
-    const id = raw(node).toLowerCase();
-    current = demoIds.includes(id) ? (demos[id] = []) : briefs;
-    if (current !== briefs) continue;
-  }
-  current.push(node);
-}
-const scenes = Object.fromEntries(
-  [
-    ...read('scripts/delivery-plan/scenes.html').matchAll(
-      /<template data-scene-id="([^"]+)">([\s\S]*?)<\/template>/g,
-    ),
-  ].map(([, id, scene]) => [id, scene.trim()]),
-);
-const idsByPath = Object.fromEntries(Object.entries(paths).map(([id, file]) => [file, id]));
-const unresolved = new Set();
-
-function link(url, section) {
-  if (/^https?:/i.test(url)) return url;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(url))
-    throw new Error(`Неподдерживаемая ссылка в ${paths[section]}: ${url}`);
-  const [file, fragment = ''] = url.split('#');
-  const resolved = file
-    ? posix.normalize(posix.join(posix.dirname(paths[section]), file))
-    : paths[section];
-  const target = idsByPath[resolved];
-  const anchor = decodeURIComponent(fragment);
-  if (section === 'eng' && contractViewers[resolved]) return contractViewers[resolved];
-  if (target === 'briefs' && demoIds.includes(anchor)) return `#${anchor}`;
-  if (target && !anchor) return `#${target}`;
-  if (target && docs[target].anchors.has(anchor)) return `#${target}--${anchor}`;
-  if (!existsSync(new URL(resolved, root))) unresolved.add(`${paths[section]} → ${url}`);
-  return `../../${resolved}${fragment ? `#${fragment}` : ''}`;
-}
-
-function renderDiagram(node) {
-  const { svg, width } = diagrams.get(node.value);
-  const title = escape(node.title);
-  const encoded = Buffer.from(svg).toString('base64');
-  return `<figure class="diagram-card">
-    <button type="button" class="diagram" data-width="${width}" data-title="${title}" aria-label="Увеличить схему «${title}»">
-      <img alt="${title}" src="data:image/svg+xml;base64,${encoded}">
-      <span class="diagram-action" aria-hidden="true">Увеличить</span>
-    </button>
-    <details class="diagram-source"><summary>Код Mermaid</summary><pre><code>${escape(node.value)}</code></pre></details>
-  </figure>`;
-}
-
-function render(node, section, options = {}) {
-  const inner = () =>
-    (node.children ?? []).map((child) => render(child, section, options)).join('');
-  switch (node.type) {
-    case 'heading': {
-      const depth = options.depth ?? node.depth;
-      return `<h${depth} id="${section}--${escape(node.anchor)}">${inner()}</h${depth}>\n`;
-    }
-    case 'text':
-      return escape(node.value).replace(/\n/g, ' ');
-    case 'paragraph':
-      return `<p>${inner()}</p>\n`;
-    case 'strong':
-      return `<strong>${inner()}</strong>`;
-    case 'link': {
-      const href = link(node.url, section);
-      const newTab = href === swaggerUrl ? ' target="_blank" rel="noopener"' : '';
-      return `<a href="${escape(href)}"${newTab}>${inner()}</a>`;
-    }
-    case 'blockquote':
-      return `<blockquote>${inner()}</blockquote>\n`;
-    case 'inlineCode':
-      return `<code>${escape(node.value)}</code>`;
-    case 'code':
-      return node.lang === 'mermaid'
-        ? renderDiagram(node)
-        : `<pre><code>${escape(node.value)}</code></pre>\n`;
-    case 'table': {
-      const [header, ...rows] = node.children;
-      return `<div class="tabular" tabindex="0"><table><thead>${render(header, section, { header: true })}</thead><tbody>${rows.map((row) => render(row, section)).join('')}</tbody></table></div>\n`;
-    }
-    case 'tableRow':
-      return `<tr>${inner()}</tr>\n`;
-    case 'tableCell': {
-      const tag = options.header ? 'th' : 'td';
-      return `<${tag}>${inner()}</${tag}>\n`;
-    }
-    case 'list': {
-      const tag = node.ordered ? 'ol' : 'ul';
-      const start = node.ordered && node.start !== 1 ? ` start="${node.start}"` : '';
-      return `<${tag}${start}>${inner()}</${tag}>\n`;
-    }
-    case 'listItem':
-      return `<li>${node.checked == null ? '' : `<input type="checkbox" disabled aria-label="Готово"${node.checked ? ' checked' : ''}> `}${inner()}</li>\n`;
-    default:
-      throw new Error(`${paths[section]}: unsupported Markdown node ${node.type}`);
-  }
-}
-
-function renderCards(section) {
-  const nodes = docs[section].children;
-  let html = '';
-  for (let index = 0; index < nodes.length; index++) {
-    const heading = nodes[index];
-    const label = raw(heading);
-    if (
-      heading.type !== 'heading' ||
-      heading.depth !== 3 ||
-      !/^(?:\d\.\d[a-z]|AI\.\d)$/.test(label)
-    ) {
-      html += render(heading, section);
-      continue;
-    }
-    const task = nodes[index + 1]?.children?.[0];
-    const paragraph = task?.children?.[0];
-    const name = paragraph?.children?.[0];
-    if (task?.checked == null || name?.type !== 'strong')
-      throw new Error(`Нет задачи после ${label}`);
-    const description = paragraph.children
-      .slice(1)
-      .map((child) => render(child, section))
-      .join('');
-    const prompt = `Начни с README и AGENTS.md. Выполни карточку ${label} из ${paths[section]}. Проверь входы и готовые изменения. Следуй docs/agent-workflow.md. Укажи проверки, ограничения, локальный коммит и следующую доступную задачу.`;
-    html += `<div class="task" id="${section}--${heading.anchor}"><h3 class="cardHead"><b>${label}</b>${escape(raw(name).replace(/\.$/, ''))}</h3><p>${task.checked ? '<strong>Выполнено.</strong>' : ''}${description}</p>\n`;
-    index++;
-    while (
-      nodes[index + 1] &&
-      nodes[index + 1].type !== 'heading' &&
-      !raw(nodes[index + 1]).startsWith('Выход ')
-    ) {
-      html += render(nodes[++index], section);
-    }
-    html += `<button class="clip" data-prompt="${escape(prompt)}">Скопировать поручение</button></div>\n`;
-  }
-  return html;
-}
-
-const firstCards = [
-  'early--01a',
-  'early--14a',
-  'early--20a',
-  'early--31a',
-  'later--40a',
-  'later--51a',
-  'later--61a',
-  'later--71a',
+const specs = [
+  'contracts/openapi.json',
+  ...['service', 'planner', 'sandbox'].map((n) => 'docs/product/plan/openapi-' + n + '.yaml'),
 ];
-const demoSpecs = [null, null, '2', '2', '2', '3', '1', '1'];
-const liveSwagger = (className = '') =>
-  `<a${className ? ` class="${className}"` : ''} href="${escape(swaggerUrl)}" target="_blank" rel="noopener">Swagger действующего API ↗</a>`;
-
-function renderDemo(id) {
-  const number = Number(id[1]);
-  const nodes = demos[id];
-  if (nodes?.length !== 6 || !scenes[id]) throw new Error(`Неполный сценарий показа ${id}`);
-  const [heading, start, person, engineer, schema, repeat] = nodes;
-  const contract =
-    demoSpecs[number] === null
-      ? liveSwagger()
-      : `<a href="swagger.html#${demoSpecs[number]}">${number > 5 ? 'Сессия и состояние сервиса' : 'Проектный Swagger'}</a>`;
-  const stageStatus = ['Есть прототип', 'Работает сводка'][number] ?? 'Планируемый сценарий';
-  return `<div class="eyebrow">Показ этапа ${number} · ${stageStatus}</div>${render(heading, 'briefs', { depth: 1 })}${render(start, 'briefs')}
-    <div class="segments"><button data-part="0" aria-pressed="true">1. Пользователь</button><button data-part="1" aria-pressed="false">2. Техника и схема</button><button data-part="2" aria-pressed="false">Обе части</button></div>
-    <div class="showcase"><div class="part">${scenes[id]}<details class="notes"><summary>Подсказки ведущему и ожидаемый результат</summary>${render(person, 'briefs')}</details></div><div class="part" hidden>${render(engineer, 'briefs')}${render(schema, 'briefs')}</div></div>
-    <div class="cue">${render(repeat, 'briefs')}</div><div class="segue"><a href="#${firstCards[number]}">Открыть задачи этапа ${number}</a>${contract}<a href="#${demoIds[number + 1] ?? 'start'}">${number < 7 ? `К этапу ${number + 1} →` : 'К началу'}</a></div>`;
-}
-
-const technicalLinks = {
-  eng: `<nav class="demo-api" aria-label="Документация API">${liveSwagger('demo-primary')}
-    <a href="${escape(schemaUrl)}" target="_blank" rel="noopener">Живая схема OpenAPI ↗</a>
-    <a href="swagger.html#2">Проектный Swagger</a>
-    <p>Если вход ещё не выполнен, ссылка Swagger откроет форму входа для сотрудников.</p></nav>`,
-  atlas: `<nav class="demo-api" aria-label="Технические материалы">${liveSwagger('demo-primary')}<a href="#now">Архитектура текущей версии</a></nav>
-    <nav class="section-jumps" aria-label="Схемы архитектуры"><a href="#atlas--участники-и-источники">Участники</a><a href="#atlas--контейнеры-и-прикладные-модули">Контейнеры</a><a href="#atlas--данные-и-воспроизводимость">Модель данных</a><a href="#atlas--развёртывание-контроль-и-выпуск">Развёртывание</a></nav>`,
-  now: `<nav class="demo-api" aria-label="Технические материалы">${liveSwagger('demo-primary')}<a href="#now--база-данных-postgresql">База данных PostgreSQL</a><a href="#eng">Схемы и API</a><a href="#atlas">Целевая архитектура</a></nav>`,
-};
-
-function renderSection(id) {
-  const isDemo = demoIds.includes(id);
-  let content;
-  if (isDemo) content = renderDemo(id);
-  else if (id === 'early' || id === 'later') content = renderCards(id);
-  else {
-    const nodes = id === 'briefs' ? briefs : docs[id].children;
-    content = nodes
-      .map(
-        (node) =>
-          render(node, id) +
-          (node.type === 'heading' && node.depth === 1 ? (technicalLinks[id] ?? '') : ''),
-      )
-      .join('');
-    if (id === 'start') content = `<div class="eyebrow">План разработки</div>${content}`;
-  }
-  return `<article id="${id}"${isDemo ? ' class="demo"' : ''} hidden>${content}</article>`;
-}
-
-const date = new Date();
-const parts = {
-  DATE_LONG: new Intl.DateTimeFormat('ru-RU', {
-    dateStyle: 'long',
-    timeZone: 'Europe/Moscow',
-  }).format(date),
-  DATE_SHORT: new Intl.DateTimeFormat('ru-RU', {
-    dateStyle: 'short',
-    timeZone: 'Europe/Moscow',
-  }).format(date),
-  SECTIONS: sectionIds.map(renderSection).join('\n'),
-  SWAGGER_URL: escape(swaggerUrl),
-};
-if (unresolved.size)
-  throw new Error(`В документах нет целей ссылок:\n${[...unresolved].join('\n')}`);
-const html = read('scripts/delivery-plan/template.html').replace(/@@([A-Z_]+)@@/g, (_, key) => {
-  if (!(key in parts)) throw new Error(`Неизвестный маркер ${key}`);
-  return parts[key];
-});
-mkdirSync(outputDirectory, { recursive: true });
-const temporary = new URL(`index.html.${process.pid}.tmp`, outputDirectory);
-writeFileSync(temporary, html);
-renameSync(temporary, new URL('index.html', outputDirectory));
-console.log(
-  `artifacts/delivery-plan/index.html · ${sectionIds.length} раздела, ${diagrams.size} схемы`,
+const anchors = new Map(
+  [...items.values()].map((item) => [item.file + '#' + slug(item.id), item.id]),
 );
+function link(url, key) {
+  if (/^https?:\/\//.test(url)) return url;
+  if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(url)) throw Error('Недопустимая ссылка ' + url);
+  const [file, fragment] = url.split('#');
+  const target = file ? posix.join(posix.dirname(pathsByKey[key]), file) : pathsByKey[key];
+  if (specs.includes(target)) return 'swagger.html#' + specs.indexOf(target);
+  const task = anchors.get(target + '#' + fragment);
+  if (task) return '#task-' + task;
+  const destination = Object.keys(paths).find((k) => paths[k] === target);
+  if (destination) return '#' + destination + (fragment ? '--' + fragment : '');
+  return '../../' + target + (fragment ? '#' + fragment : '');
+}
+
+// Browser font metrics differ by OS. Reuse an image only for the same source,
+// renderer and SVG bytes. A check never rewrites the committed snapshot.
+const previous = existsSync(posix.join(root, htmlFile)) ? read(htmlFile) : '';
+const pictures = new Map(
+  [
+    ...previous.matchAll(
+      /data-source="([a-f0-9]{64})" data-image="([a-f0-9]{64})" src="data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)"/g,
+    ),
+  ]
+    .filter((m) => digest(m[3]) === m[2])
+    .map((m) => [m[1], m[3]]),
+);
+const version = digest(read('scripts/delivery-plan/diagrams.mjs'));
+const hash = (source) => digest(version + source);
+const all = Object.entries(docs).flatMap(([k, { nodes }]) =>
+  nodes
+    .filter((n) => n.lang === 'mermaid')
+    .map((n) => ({ file: paths[k], title: n.title, source: n.value })),
+);
+const missing = all.filter((n) => !pictures.has(hash(n.source)));
+if (missing.length) {
+  if (checking) throw Error('Изменилась схема. Выполните make board');
+  for (const [source, { svg }] of await renderDiagrams(missing))
+    pictures.set(hash(source), Buffer.from(svg).toString('base64'));
+}
+
+function image(node) {
+  const id = hash(node.value),
+    data = pictures.get(id);
+  const width = Number(
+    Buffer.from(data, 'base64')
+      .toString('utf8')
+      .match(/viewBox="([^"]+)"/)?.[1]
+      .split(/\s+/)[2],
+  );
+  if (!Number.isFinite(width) || width <= 0)
+    throw new Error('Проверьте размер схемы ' + node.title);
+  return `<button data-width="${Math.ceil(width)}" type="button" class="diagram" aria-label="Увеличить схему «${esc(node.title)}»"><img alt="${esc(node.title)}" data-source="${id}" data-image="${digest(data)}" src="data:image/svg+xml;base64,${data}"><span aria-hidden="true">⤢</span></button>`;
+}
+const render = renderer(link, image);
+function chapter(key, nodes) {
+  const head = nodes[0],
+    title = raw(head);
+  const diagrams = nodes
+    .filter((n) => n.lang === 'mermaid')
+    .map(image)
+    .join('');
+  const text = nodes
+    .slice(1)
+    .filter((n) => n.lang !== 'mermaid')
+    .map((n) => render(n, key))
+    .join('');
+  const anchor = key + '--' + head.anchor;
+  if (!text && !diagrams) return `<h3 id="${anchor}" class="divider">${esc(title)}</h3>`;
+  const detail = text
+    ? `<details ${diagrams ? '' : 'open'}><summary>${diagrams ? 'Как это работает' : 'Описание'}</summary>${text}</details>`
+    : '';
+  return `<section class="chapter" id="${anchor}"><h3>${esc(title)}</h3>${diagrams}${detail}</section>`;
+}
+const chapters = {};
+for (const [key, { nodes }] of Object.entries(docs)) {
+  const groups = [];
+  for (const n of nodes) {
+    if (n.type === 'heading') groups.push([]);
+    groups.at(-1)?.push(n);
+  }
+  chapters[key] = groups.map((group) => chapter(key, group)).join('\n');
+}
+const order = Object.keys(statuses);
+const cards = [...items.values()].sort(
+  (a, b) => (order.indexOf(a.id) + 1 || 1000) - (order.indexOf(b.id) + 1 || 1000),
+);
+function task(item) {
+  const k = plans[inputs.indexOf(item.file)],
+    meta = item.meta;
+  const title = esc(item.title),
+    stage = item.id.split('.')[0];
+  const text = item.body.map((n) => render(n, k)).join('');
+  const extra = meta.owner
+    ? `<dl><dt>Исполнитель</dt><dd>${esc(meta.owner)}</dd><dt>Область</dt><dd>${esc(meta.scope)}</dd><dt>Ветка</dt><dd>${esc(meta.branch)} · ${esc(meta.base.slice(0, 8))}</dd><dt>${item.state === 'blocked' ? 'Блокировка' : 'Следующий шаг'}</dt><dd>${esc(meta.next)}</dd></dl>`
+    : '';
+  return `<div class="record" data-stage="${stage}" data-id="${item.id}" data-state="${item.state}" data-owner="${esc(meta.owner ?? '')}" data-scope="${esc(meta.scope ?? '')}" data-next="${esc(meta.next ?? '')}">
+ <a href="#task-${item.id}" class="card"><span class="code">${item.id}</span><span class="tag"></span><strong>${title}</strong><span class="footer"><span class="label"></span><span class="arrow" aria-hidden="true">↗</span></span></a>
+ <template>${extra}${text}<p><a href="../../${item.file}#${slug(item.id)}">Исходная карточка</a></p></template></div>`;
+}
+const parts = {
+  CARDS: cards.map(task).join('\n'),
+  DOCS: Object.entries(chapters)
+    .map(([key, v]) => `<article hidden id="${key}">${v}</article>`)
+    .join('\n'),
+  CSS: read('scripts/delivery-plan/board.css'),
+  JS: read('scripts/delivery-plan/board.js').replace('@@MOVES@@', JSON.stringify(moves)),
+};
+const html = read('scripts/delivery-plan/template.html').replace(
+  /@@([A-Z]+)@@/g,
+  (_, name) => parts[name],
+);
+if (checking) {
+  checkLinks();
+  if (html !== previous) throw Error('Доска устарела. Выполните make board');
+} else {
+  mkdirSync(posix.dirname(posix.join(root, htmlFile)), { recursive: true });
+  atomic(htmlFile, html);
+}
+console.log('Задачи', cards.length, '· Схемы', all.length);

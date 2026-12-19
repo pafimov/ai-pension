@@ -1,22 +1,20 @@
 UV ?= uv
 PYTHON ?= python3
-.PHONY: help init-env install up down logs user check backend-check frontend-check format contract contract-check swagger demo e2e hooks
+.PHONY: help init-env install up down logs user url check backend-check frontend-check format \
+	contract contract-check swagger board board-check task desk demo e2e e2e-guest \
+	hooks hooks-check index-check lock-check infra-check base-check
 help:
-	@echo "init-env install up user check contract swagger demo e2e down logs hooks"
+	@echo "init-env install up url user check contract swagger board task desk demo e2e e2e-guest down logs hooks hooks-check"
 init-env:
 	$(PYTHON) scripts/init_env.py
-install:
+lock-check:
+	$(UV) lock --directory backend --check
+install: lock-check
 	$(UV) sync --directory backend --frozen
 	cd frontend && npm ci
-up:
-	docker compose up --build --wait
-down:
-	docker compose down
-logs:
-	docker compose logs --tail=100 -f
-user:
-	docker compose exec api python manage.py createsuperuser
-backend-check:
+up down logs user url e2e e2e-guest:
+	@$(PYTHON) scripts/stand.py $@
+backend-check: lock-check
 	$(UV) run --directory backend --frozen ruff check .
 	$(UV) run --directory backend --frozen ruff format --check .
 	$(UV) run --directory backend --frozen mypy
@@ -28,20 +26,45 @@ frontend-check:
 contract:
 	$(UV) run --directory backend --frozen python manage.py export_contract ../contracts/openapi.json --settings=config.test_settings
 	cd frontend && npm run api:generate
+	$(PYTHON) scripts/check_contract.py --write-service
 contract-check:
 	$(PYTHON) scripts/check_contract.py
+base-check:
+ifdef BASE_SHA
+	$(PYTHON) scripts/check_migrations.py "$$BASE_SHA"
+	git diff --check "$$BASE_SHA"
+	$(UV) run --directory backend --frozen python ../scripts/check_api_compat.py "$$BASE_SHA"
+else
+	@echo "BASE_SHA не задан. Сравнение API и миграций с базой PR не запускалось."
+endif
 swagger:
 	node scripts/build_swagger.mjs
-demo:
+board:
 	node scripts/delivery-plan/build.mjs
-	$(MAKE) swagger
-check: backend-check frontend-check contract-check
+demo: board swagger
+task:
+	node scripts/delivery-plan/task.mjs $(ARGS)
+desk:
+	node scripts/delivery-plan/task.mjs serve
+board-check:
+	node scripts/delivery-plan/build.mjs --check
+	node scripts/build_swagger.mjs --check
+	node --test scripts/delivery-plan/*.test.mjs
+infra-check:
+	$(PYTHON) -m unittest discover -s scripts -p 'test_infra.py'
 	$(PYTHON) scripts/check_portability.py
+index-check:
+	$(PYTHON) scripts/check_portability.py --index
+	git diff --cached --check
+check: backend-check frontend-check contract-check base-check board-check infra-check
 format:
 	$(UV) run --directory backend --frozen ruff check --fix .
 	$(UV) run --directory backend --frozen ruff format .
 	cd frontend && npm run format
-e2e:
-	cd frontend && npm run test:e2e
 hooks:
 	git config core.hooksPath .githooks
+	@$(MAKE) hooks-check
+hooks-check:
+	@test "$$(git config --get core.hooksPath)" = .githooks && test -x .githooks/pre-commit && test -x .githooks/commit-msg || \
+		{ echo "Проверьте права на хуки и выполните make hooks." >&2; exit 1; }
+	@echo "Git hooks enabled"

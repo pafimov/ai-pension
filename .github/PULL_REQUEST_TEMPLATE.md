@@ -1,15 +1,17 @@
-## Problem and result
+## Поручение и результат
 
-Link requirement/acceptance IDs; describe observable before/after behavior.
+- Карточка и FR/AC или отдельное поручение. Ссылка на запись в журнале.
+- Что изменилось для пользователя или разработчика. Пример успеха и отказа.
+- Какие гарантии изменились. Ссылка на обновлённую трассировку или причина, почему она не менялась.
 
-## Validation
+## Проверки и ревью
 
-Commands, results, meaningful edge cases. Attach UI evidence for layout changes.
+- SHA базы и проверенного результата. Команды, среда, фактические результаты и пропуски.
+- Для UI укажите сборку, размеры, шаги повторения, проверку с диктором и доступность обезличенных снимков.
+- Кто проверял, какие замечания остались, что исправили и повторили на какой версии. Для денег, прав и миграций дайте отдельное заключение по рискам.
+- Исключения, если есть. Ссылка на решение владельца, риск, открытое поручение и условие продолжения.
 
-## Data and operations
+## Совместимость и передача
 
-Migration compatibility, ownership/access changes, rollout/rollback. Explicitly say when not applicable.
-
-## Agent handoff
-
-Update traceability and docs/worklog.md. State unresolved assumptions; do not claim untested work passed.
+- Изменения API, прав и данных, порядок миграций, выпуска, отката и проверки восстановления. Если неприменимо, укажите почему.
+- Ограничения и следующий шаг.

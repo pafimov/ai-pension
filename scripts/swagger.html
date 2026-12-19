@@ -9,7 +9,7 @@
     @@CSS@@
     :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172f53; background: #f5f8ff; }
     body { margin: 0; }
-    header { background: #103c88; color: white; }
+    header { background: #123d3c; color: white; }
     .page { width: min(100% - 32px, 1120px); margin-inline: auto; min-width: 0; }
     .heading { padding-block: 1.4rem; }
     .heading a { color: white; text-underline-offset: .2em; }
@@ -40,7 +40,7 @@
   </style>
 </head>
 <body>
-  <header><div class="page heading"><a href="@@PLAN_LINK@@">← К плану</a><h1>Контракты API</h1></div></header>
+  <header><div class="page heading"><a href="@@PLAN_LINK@@">← Техническая база</a><h1>Контракты API</h1></div></header>
   <main class="page">
     <div class="controls">
       <label for="contract">Схема для просмотра</label>
@@ -88,7 +88,7 @@
     }
 
     if (/^#[0-3]$/.test(location.hash)) selector.value = location.hash.slice(1);
-    selector.addEventListener('change', render);
+    selector.addEventListener('change', () => { history.replaceState(null, '', '#' + selector.value); render(); });
     render();
   </script>
 </body>
