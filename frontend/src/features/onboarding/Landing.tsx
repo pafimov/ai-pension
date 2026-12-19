@@ -1,4 +1,17 @@
+import { formatMoney } from '../../shared/ui/amounts';
 import './landing.css';
+
+// The sample outputs are checked against the server preview in the guest browser tests.
+const pensionExample = {
+  accumulationYears: 25,
+  payoutYears: 20,
+  target: '120000',
+  savings: '1200000',
+  contribution: '80000',
+  projectedCapital: '25200000',
+  monthlyPayout: '105000',
+  requiredContribution: '92000',
+};
 
 export function Landing({
   onStart,
@@ -9,6 +22,11 @@ export function Landing({
   hasStarted: boolean;
   onGuide: () => void;
 }) {
+  const { accumulationYears, payoutYears, target, savings, contribution } = pensionExample;
+  const { projectedCapital, monthlyPayout, requiredContribution } = pensionExample;
+  const accumulationMonths = accumulationYears * 12;
+  const payoutMonths = payoutYears * 12;
+
   return (
     <>
       <section className="landing-hero" aria-labelledby="landing-title">
@@ -41,7 +59,7 @@ export function Landing({
           <div className="example-income">
             <span>Расчётная личная пенсия</span>
             <p>
-              <strong>20&nbsp;833,33&nbsp;₽</strong> в месяц
+              <strong>{formatMoney(monthlyPayout)}</strong> в месяц
             </p>
           </div>
 
@@ -49,11 +67,11 @@ export function Landing({
             <div className="example-timeline-labels">
               <div>
                 <span>Накопление</span>
-                <strong>25 лет</strong>
+                <strong>{accumulationYears} лет</strong>
               </div>
               <div>
                 <span>Выплаты</span>
-                <strong>20 лет</strong>
+                <strong>{payoutYears} лет</strong>
               </div>
             </div>
             <div className="example-timeline-track" aria-hidden="true">
@@ -65,19 +83,19 @@ export function Landing({
           <dl className="example-metrics">
             <div>
               <dt>Уже накоплено</dt>
-              <dd>500&nbsp;000&nbsp;₽</dd>
+              <dd>{formatMoney(savings)}</dd>
             </div>
             <div>
               <dt>Взнос в месяц</dt>
-              <dd>15&nbsp;000&nbsp;₽</dd>
+              <dd>{formatMoney(contribution)}</dd>
             </div>
             <div>
               <dt>Желаемая пенсия в месяц</dt>
-              <dd>30&nbsp;000&nbsp;₽</dd>
+              <dd>{formatMoney(target)}</dd>
             </div>
             <div>
               <dt>Взнос для цели в месяц</dt>
-              <dd>22&nbsp;333,34&nbsp;₽</dd>
+              <dd>{formatMoney(requiredContribution)}</dd>
             </div>
           </dl>
           <a className="landing-link" href="#landing-calculation-title">
@@ -97,22 +115,30 @@ export function Landing({
               <div>
                 <dt>Сколько накопится</dt>
                 <dd>
-                  <span>500 000 ₽ + 300 взносов по 15 000 ₽</span>
-                  <strong>5 000 000 ₽</strong>
+                  <span>
+                    {formatMoney(savings)} + {accumulationMonths} взносов по{' '}
+                    {formatMoney(contribution)}
+                  </span>
+                  <strong>{formatMoney(projectedCapital)}</strong>
                 </dd>
               </div>
               <div>
                 <dt>Сколько получится получать</dt>
                 <dd>
-                  <span>5 000 000 ₽ ÷ 240 месяцев</span>
-                  <strong>20 833,33 ₽ в месяц</strong>
+                  <span>
+                    {formatMoney(projectedCapital)} ÷ {payoutMonths} месяцев
+                  </span>
+                  <strong>{formatMoney(monthlyPayout)} в месяц</strong>
                 </dd>
               </div>
               <div>
                 <dt>Какой взнос нужен для цели</dt>
                 <dd>
-                  <span>(30 000 ₽ × 240 месяцев − 500 000 ₽) ÷ 300 месяцев</span>
-                  <strong>22 333,34 ₽ в месяц</strong>
+                  <span>
+                    ({formatMoney(target)} × {payoutMonths} месяцев − {formatMoney(savings)}) ÷{' '}
+                    {accumulationMonths} месяцев
+                  </span>
+                  <strong>{formatMoney(requiredContribution)} в месяц</strong>
                 </dd>
               </div>
             </dl>
@@ -125,10 +151,10 @@ export function Landing({
             <section aria-labelledby="landing-inflation-title">
               <h3 id="landing-inflation-title">Что значат сегодняшние рубли</h3>
               <p>
-                30 000 ₽ в сегодняшних рублях означают то, что можно купить на 30 000 ₽ сейчас.
-                Расчёт ведётся в сегодняшних ценах на весь срок. При росте цен тот же результат в
-                покупательной способности получится, если чистый доход от вложений каждый месяц
-                ровно компенсирует рост цен, а фактические взносы и выплаты растут вместе с ценами.
+                {formatMoney(target)} в сегодняшних рублях означают то, что можно купить на эту
+                сумму сейчас. Расчёт ведётся в сегодняшних ценах на весь срок. При росте цен тот же
+                результат получится, если чистый доход от вложений каждый месяц ровно компенсирует
+                рост цен, а фактические взносы и выплаты растут вместе с ценами.
               </p>
             </section>
             <section aria-labelledby="landing-data-title">
@@ -149,9 +175,18 @@ export function Landing({
         <div className="landing-investing-intro">
           <h2 id="landing-investing-title">Куда можно вложить накопления</h2>
           <p>
-            Планируем добавить переход к открытию ИИС-3 в Т‑Инвестициях. После открытия вы сможете
-            разрешить «Личной пенсии» показывать данные счёта в вашем плане.
+            Пенсионные накопления можно вложить в государственные облигации (ОФЗ) через ИИС-3.
+            ОФЗ-ИН помогают защитить накопления от роста цен.
           </p>
+          <a
+            className="action landing-broker-link"
+            href="https://www.tbank.ru/invest/iis/"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Открыть ИИС-3 в Т‑Инвестициях (новая вкладка)"
+          >
+            Открыть ИИС-3 в Т‑Инвестициях
+          </a>
         </div>
         <div className="landing-explainer">
           <section aria-labelledby="landing-bonds-title">

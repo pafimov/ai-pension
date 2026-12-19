@@ -302,10 +302,6 @@ progress::-moz-progress-bar {
   font-weight: 680;
 }
 
-.fill-example {
-  margin: -0.5rem 0 -0.45rem -0.6rem;
-}
-
 .plan-field > .field-hint,
 .plan-field > .field-note {
   margin-top: 0.35rem;

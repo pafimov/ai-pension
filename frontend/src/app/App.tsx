@@ -129,7 +129,7 @@ export function App() {
               navigate(screen === 'account' ? 'home' : 'account');
             }}
           >
-            {screen === 'account' ? 'На главную' : 'Мои цели'}
+            {screen === 'account' ? 'На главную' : 'Моя пенсия'}
           </button>
         </nav>
       </header>

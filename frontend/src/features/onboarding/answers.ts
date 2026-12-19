@@ -17,19 +17,6 @@ export const emptyAnswers: Answers = {
   expenses: '',
 };
 
-export function exampleAnswers(now = new Date()): Answers {
-  return {
-    ...emptyAnswers,
-    target: '30000',
-    start: new Date(Date.UTC(now.getUTCFullYear() + 25, now.getUTCMonth(), 1))
-      .toISOString()
-      .slice(0, 7),
-    duration: '20',
-    savings: '500000',
-    contribution: '15000',
-  };
-}
-
 export function exceedsAmount(amount: string, limit: string) {
   const width = Math.max(amount.length, limit.length);
   return amount.padStart(width, '0') > limit.padStart(width, '0');

@@ -15,7 +15,8 @@ test('login, persist goal, confirm and reload on desktop and mobile', async ({ p
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Мои цели', exact: true }).click();
+  await page.getByRole('button', { name: 'Моя пенсия', exact: true }).click();
+  await expect(page).toHaveURL(/\/goals\/?$/);
   await signIn(page);
   await expect(page.getByRole('heading', { name: 'Новая пенсионная цель' })).toBeVisible();
   await page.getByRole('button', { name: 'Добавить цель' }).press('Enter');

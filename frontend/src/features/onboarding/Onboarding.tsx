@@ -6,7 +6,6 @@ import {
   decimalAmount,
   durationMonths,
   emptyAnswers,
-  exampleAnswers,
   exceedsAmount,
   formatMoney,
   monthBounds,
@@ -451,25 +450,7 @@ export function Onboarding({
           <div className="journey-body">
             <fieldset className="plan-fields" ref={fieldsRef} disabled={busy !== null}>
               <legend className="visually-hidden">{titles[step]}</legend>
-              {step === 'goal' && (
-                <>
-                  {!editing && (
-                    <button
-                      type="button"
-                      className="text-button fill-example"
-                      onClick={() => {
-                        setAnswers(exampleAnswers());
-                        setBudgetOpen(false);
-                        setBudget(null);
-                        setError(null);
-                      }}
-                    >
-                      Заполнить пример
-                    </button>
-                  )}
-                  <GoalFields {...commonFields} onDuration={changeDuration} />
-                </>
-              )}
+              {step === 'goal' && <GoalFields {...commonFields} onDuration={changeDuration} />}
               {step === 'savings' && (
                 <SavingsFields
                   {...commonFields}
