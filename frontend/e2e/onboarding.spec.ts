@@ -139,7 +139,7 @@ for (const { name, viewport, isMobile } of viewports) {
           .getByRole('region', { name: landingTitle })
           .getByText(/доход от вложений после налогов и комиссий должен покрывать инфляцию/i),
       ).toBeVisible();
-      const example = page.getByRole('figure', { name: 'Учебный пример', exact: true });
+      const example = page.getByRole('figure', { name: 'Пример расчёта', exact: true });
       await expect(example.getByText(/^20\s833,33\s₽(?: в месяц)?$/)).toBeVisible();
       await expect(example.getByText(/^15\s000\s₽(?: в месяц)?$/)).toBeVisible();
       await expect(example.getByText(/^22\s333,34\s₽(?: в месяц)?$/)).toBeVisible();

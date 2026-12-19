@@ -36,7 +36,7 @@ export function Landing({
 
         <figure className="landing-example" aria-labelledby="landing-example-title">
           <figcaption className="example-caption" id="landing-example-title">
-            Учебный пример
+            Пример расчёта
           </figcaption>
           <div className="example-income">
             <span>Расчётная личная пенсия</span>
