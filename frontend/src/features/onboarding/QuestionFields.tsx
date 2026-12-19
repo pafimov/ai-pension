@@ -95,6 +95,7 @@ export function GoalFields({
   const inYears = answers.durationUnit === 'years';
   const months = durationMonths(answers);
   const [startYear = '', startMonth = ''] = answers.start.split('-');
+  const startHintId = 'start-hint';
   return (
     <>
       <AmountField
@@ -104,7 +105,7 @@ export function GoalFields({
         field="target"
         label="Желаемая пенсия в месяц, ₽"
         placeholder="30 000"
-        hint="Сумма из личных накоплений в сегодняшних рублях. Государственная пенсия сюда не входит."
+        hint="Представьте, сколько денег в месяц вам хватило бы для комфортной жизни сегодня. Укажите сумму, которую хотите получать из личных накоплений."
       />
       <IncomeSources />
       <div className="plan-field">
@@ -121,7 +122,7 @@ export function GoalFields({
               onChange={(event) => {
                 onChange('start', `${event.currentTarget.value}-${startMonth}`);
               }}
-              {...accessibility('start', error)}
+              {...accessibility('start', error, startHintId)}
               data-answer={/^\d{4}$/.test(startYear) && !startMonth ? undefined : 'start'}
             />
           </label>
@@ -132,7 +133,7 @@ export function GoalFields({
               onChange={(event) => {
                 onChange('start', `${startYear}-${event.currentTarget.value}`);
               }}
-              {...accessibility('start', error)}
+              {...accessibility('start', error, startHintId)}
             >
               <option value="">Выберите месяц</option>
               {monthNames.map((name, index) => (
@@ -143,6 +144,9 @@ export function GoalFields({
             </select>
           </label>
         </div>
+        <p className="field-hint" id={startHintId}>
+          Когда бы вы хотели начать получать пенсию?
+        </p>
         <FieldMessage field="start" error={error} />
       </div>
       <div className="plan-field">

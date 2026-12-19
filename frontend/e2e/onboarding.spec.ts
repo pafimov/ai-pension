@@ -171,6 +171,14 @@ for (const { name, viewport, isMobile } of viewports) {
       await expect(goalHeading).toBeFocused();
       const next = page.getByRole('button', { name: 'Продолжить', exact: true });
       const target = page.getByLabel('Желаемая пенсия в месяц, ₽', { exact: true });
+      await expect(target).toHaveAccessibleDescription(/для комфортной жизни сегодня/);
+      const startHint = 'Когда бы вы хотели начать получать пенсию?';
+      await expect(
+        page.getByLabel('Год начала выплат', { exact: true }),
+      ).toHaveAccessibleDescription(startHint);
+      await expect(
+        page.getByRole('combobox', { name: 'Месяц начала выплат', exact: true }),
+      ).toHaveAccessibleDescription(startHint);
       await next.click();
       await expect(target).toBeFocused();
       await expect(target).toHaveAttribute('aria-invalid', 'true');
