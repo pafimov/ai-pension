@@ -181,15 +181,6 @@ export function Landing({
             Пенсионные накопления можно вложить в государственные облигации (ОФЗ) через ИИС-3.
             ОФЗ-ИН помогают защитить накопления от роста цен.
           </p>
-          <a
-            className="action landing-broker-link"
-            href="https://www.tbank.ru/invest/iis/"
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Открыть ИИС-3 в Т‑Инвестициях (новая вкладка)"
-          >
-            Открыть ИИС-3 в Т‑Инвестициях
-          </a>
         </div>
         <div className="landing-explainer">
           <section aria-labelledby="landing-bonds-title">

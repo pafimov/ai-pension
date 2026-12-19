@@ -90,20 +90,6 @@
   padding-bottom: 0.5rem;
 }
 
-.landing-broker-link {
-  margin-top: 1rem;
-  border-radius: var(--radius);
-  background: var(--accent);
-  color: #fff;
-  font-weight: 650;
-  text-align: center;
-  text-decoration: none;
-}
-
-.landing-broker-link:hover {
-  background: var(--accent-dark);
-}
-
 @media (max-width: 640px) {
   .landing-explainer {
     grid-template-columns: minmax(0, 1fr);

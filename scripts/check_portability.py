@@ -28,7 +28,6 @@ reference_hosts_by_file = {
     "docs/product/delivery-architecture.md": {
         "c4model.com", "cbr.ru", "developer.tbank.ru", "docshub.moex.com", "www.cbr.ru",
     },
-    "frontend/src/features/onboarding/Landing.tsx": {"www.tbank.ru"},
 }
 local_test_hosts = {"localhost", "127.0.0.1", "api", "attacker.invalid"}
 image_registries = {"docker.io", "ghcr.io"}

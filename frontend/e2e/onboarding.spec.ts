@@ -151,13 +151,10 @@ for (const { name, viewport, isMobile } of viewports) {
         explanation.getByRole('heading', { name: 'Что происходит с данными', exact: true }),
       ).toBeVisible();
       const investing = page.getByRole('region', { name: 'Куда можно вложить накопления' });
-      const brokerLink = investing.getByRole('link', {
-        name: 'Открыть ИИС-3 в Т‑Инвестициях (новая вкладка)',
-        exact: true,
-      });
-      await expect(brokerLink).toBeVisible();
-      await expect(brokerLink).toHaveAttribute('href', /^https:\/\/www\.tbank\.ru\/invest\/iis\/$/);
-      await expect(brokerLink).toHaveAttribute('target', '_blank');
+      await expect(
+        investing.getByText('Открыть ИИС-3 в Т‑Инвестициях', { exact: true }),
+      ).toHaveCount(0);
+      await expect(investing.getByRole('button', { name: 'Подробнее про ИИС-3' })).toBeVisible();
       await expect(investing.getByText(/государству.*надёжных облигаций в рублях/)).toBeVisible();
       await expect(investing.getByText(/сохранить льготу.*5 лет.*2026.*6 лет/)).toBeVisible();
       await expectNoOverflow(page, viewport.width);
