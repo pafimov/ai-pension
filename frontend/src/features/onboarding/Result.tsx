@@ -25,7 +25,6 @@ export function Result({
   const hasShortfall = result.capital_shortfall !== '0.00';
   const payoutStartsNow = result.months_to_payout === 0;
   const hasFutureContributions = !payoutStartsNow && answers.contribution !== '0.00';
-  const inflation = result.annual_inflation_percent?.replace(/\.00$/, '').replace('.', ',');
   const months = durationMonths(answers);
   const payoutPeriod = months === null ? '' : formatDuration(months);
 
@@ -40,49 +39,25 @@ export function Result({
     <div className="result-overview">
       <div className="result-hero">
         <div>
-          <p>Личная пенсия из накоплений в месяц</p>
+          <p className="result-payout-label">Личная пенсия из накоплений в месяц</p>
           <strong className="result-hero-value">
             {formatMoney(result.projected_monthly_income)}
           </strong>
-          <div className="result-payout-basis">
-            <p>
-              <strong>В сегодняшних рублях.</strong> По плану выплаты растут вместе с ценами, чтобы
-              сохранять покупательную способность.
-            </p>
-            {result.inflation_scenario === 'cbr-2026-12-18' && (
-              <p>
-                При инфляции 4% в год через 10 лет на <strong>{formatMoney('44400')}</strong> можно
-                будет купить примерно столько же, сколько на <strong>{formatMoney('30000')}</strong>{' '}
-                сегодня.
-              </p>
-            )}
-            {hasFutureContributions && (
-              <p>
-                <strong>Ежемесячный взнос остаётся фиксированным.</strong> Расчёт учитывает, что с
-                ростом цен на тот же взнос можно купить меньше.
-              </p>
-            )}
-          </div>
-          {inflation && (
-            <p className="estimate-basis">
-              В расчёте инфляция {inflation}% в год на весь срок. Предполагаем, что доход от
-              вложений после налогов и комиссий покрывает рост цен. За основу взяли{' '}
-              <a
-                href="https://www.cbr.ru/press/pr/?file=18122026_133000key.htm"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Прогноз Банка России от 18 декабря 2026 года (новая вкладка)"
-              >
-                прогноз Банка России от 18 декабря 2026 года
-              </a>
-              .
-            </p>
-          )}
-          <p className="estimate-basis">
-            Фактический доход по облигациям зависит от цены покупки, срока, налогов и комиссий.
-          </p>
+          <p className="result-payout-unit">В сегодняшних рублях</p>
         </div>
-        <dl className="result-comparison">
+        <dl className="result-facts">
+          <div>
+            <dt>Начало выплат</dt>
+            <dd>{formatMonth(answers.start)}</dd>
+          </div>
+          <div>
+            <dt>Период выплат</dt>
+            <dd>{payoutPeriod}</dd>
+          </div>
+          <div>
+            <dt>Период накоплений</dt>
+            <dd>{payoutStartsNow ? 'Без накопления' : formatDuration(result.months_to_payout)}</dd>
+          </div>
           <div>
             <dt>Ваша цель</dt>
             <dd>{formatMoney(answers.target)}</dd>
@@ -94,25 +69,26 @@ export function Result({
             </div>
           )}
         </dl>
+        <div className="result-payout-basis">
+          <p>
+            <strong>По плану выплаты растут вместе с ценами,</strong> чтобы сохранять покупательную
+            способность.
+          </p>
+          {hasFutureContributions && (
+            <p>
+              <strong>Ежемесячный взнос остаётся фиксированным.</strong> Расчёт учитывает, что с
+              ростом цен на тот же взнос можно купить меньше.
+            </p>
+          )}
+          {result.inflation_scenario === 'cbr-2026-12-18' && (
+            <p className="result-payout-example">
+              При инфляции 4% в год через 10 лет на <strong>{formatMoney('44400')}</strong> можно
+              купить примерно столько же, сколько на <strong>{formatMoney('30000')}</strong>{' '}
+              сегодня.
+            </p>
+          )}
+        </div>
       </div>
-      <dl className="result-timeline">
-        <div>
-          <dt>Период накоплений</dt>
-          <dd>
-            {payoutStartsNow
-              ? 'Выплаты начинаются сейчас'
-              : formatDuration(result.months_to_payout)}
-          </dd>
-        </div>
-        <div>
-          <dt>Начало выплат</dt>
-          <dd>{formatMonth(answers.start)}</dd>
-        </div>
-        <div>
-          <dt>Период выплат</dt>
-          <dd>{payoutPeriod}</dd>
-        </div>
-      </dl>
       {!hasShortfall ? (
         <p className="result-note result-note-covered">
           По расчёту накоплений хватит для выплат в указанном размере и на выбранный срок.

@@ -259,27 +259,33 @@ for (const { name, viewport, isMobile } of viewports) {
       });
       const resultHeading = page.getByRole('heading', { name: 'Ваш план', level: 1 });
       await expect(resultHeading).toBeFocused();
-      await expect(page.getByText(/^105\s210,67\s₽$/).first()).toBeVisible();
       const resultSummary = page.locator('.result-hero');
-      await expect(resultSummary.getByText('В расчёте инфляция 4% в год')).toBeVisible();
+      await expect(resultSummary.getByText(/^105\s210,67\s₽$/)).toBeVisible();
+      await expect(resultSummary.getByText('В сегодняшних рублях', { exact: true })).toBeVisible();
+      const resultFacts = resultSummary.locator('.result-facts');
+      await expect(resultFacts.locator('dt')).toHaveText([
+        'Начало выплат',
+        'Период выплат',
+        'Период накоплений',
+        'Ваша цель',
+        'Не хватает в месяц',
+      ]);
+      await expect(resultFacts.getByText(/^120\s000\s₽$/)).toBeVisible();
+      await expect(resultFacts.getByText(/^20 лет$/)).toBeVisible();
+      await expect(resultFacts.getByText(/^25 лет$/)).toBeVisible();
+      const payoutBasis = resultSummary.locator('.result-facts + .result-payout-basis');
+      await expect(payoutBasis.getByText('По плану выплаты растут вместе с ценами')).toBeVisible();
       await expect(
-        resultSummary.getByText('В сегодняшних рублях. По плану выплаты растут вместе с ценами'),
+        payoutBasis.getByText(/через 10 лет на 44\s400\s₽.*30\s000\s₽ сегодня/),
       ).toBeVisible();
+      await expect(payoutBasis.getByText('Ежемесячный взнос остаётся фиксированным')).toBeVisible();
       await expect(
-        resultSummary.getByText(/через 10 лет на 44\s400\s₽.*30\s000\s₽ сегодня/),
-      ).toBeVisible();
-      await expect(
-        resultSummary.getByText('Ежемесячный взнос остаётся фиксированным'),
-      ).toBeVisible();
-      await expect(
-        resultSummary.getByText(
+        payoutBasis.getByText(
           'Расчёт учитывает, что с ростом цен на тот же взнос можно купить меньше.',
         ),
       ).toBeVisible();
-      await expect(page.getByText(/^120\s000\s₽$/).first()).toBeVisible();
-      await expect(page.getByText(/^не хватает в месяц$/i)).toBeVisible();
-      await expect(page.locator('.result-timeline').getByText(/^20 лет$/)).toBeVisible();
-      await expect(page.locator('.result-timeline').getByText(/^25 лет$/)).toBeVisible();
+      await expect(page.getByText(/^В расчёте инфляция 4% в год на весь срок/)).toHaveCount(0);
+      await expect(page.getByText(/^Фактический доход по облигациям зависит/)).toHaveCount(0);
       const investmentPlan = page.getByRole('region', {
         name: 'Как устроены накопления и выплаты',
         exact: true,
@@ -436,6 +442,9 @@ for (const { name, viewport, isMobile } of viewports) {
         await expect(page.getByText('Взнос в месяц для цели', { exact: true })).toHaveCount(0);
         await expect(page.getByRole('button', { name: /Проверить со взносом/ })).toHaveCount(0);
         await expect(page.getByText(/В расчёт входят только стартовые накопления/)).toBeVisible();
+        await expect(
+          page.locator('.result-facts').getByText('Без накопления', { exact: true }),
+        ).toBeVisible();
         await expect(
           page.locator('.result-hero').getByText('Ежемесячный взнос остаётся фиксированным'),
         ).toHaveCount(0);
