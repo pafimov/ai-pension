@@ -22,8 +22,8 @@ export interface paths {
         get: operations["getGoal"];
         /**
          * Сохранить или обновить свой пенсионный план
-         * @description После предварительного расчёта и входа передайте параметры плана, `as_of`
-         *     и `estimate_version` из ответа `POST /api/v1/onboarding/preview`.
+         * @description После расчёта и входа передайте параметры плана, `as_of`,
+         *     `estimate_version` и `inflation_scenario` из ответа `POST /api/v1/onboarding/preview`.
          *     Передавайте денежные суммы десятичными строками в сегодняшних рублях.
          *
          *     Сервер пересчитает оценку, сохранит её вместе с графиком и сделает эту версию
@@ -78,8 +78,11 @@ export interface paths {
          *     `contribution_mode: "direct"`. Для проверки бюджета укажите доход и расходы.
          *     Вход не требуется.
          *
-         *     В ответе будут прогноз выплаты, требуемый взнос, дефицит и точки графика.
-         *     Дата `as_of` и версия `estimate_version` нужны для последующего сохранения.
+         *     Для оценки фиксированного взноса с инфляцией передайте
+         *     `inflation_scenario: "cbr-2026-12-18"`. В ответе будут прогноз выплаты, требуемый
+         *     взнос, дефицит, точки графика и годовая инфляция для выбранного сценария.
+         *     Для сохранения используйте месяц `as_of`, версию `estimate_version` и сценарий
+         *     `inflation_scenario` из ответа.
          *     Сам расчёт сохраняется отдельным запросом `PUT /api/v1/goal`.
          */
         post: operations["onboardingPreview"];
@@ -179,9 +182,9 @@ export interface components {
             as_of: string;
             /**
              * Estimate Version
-             * @constant
+             * @enum {string}
              */
-            estimate_version: "baseline-v1";
+            estimate_version: "baseline-v1" | "fixed-nominal-v1";
             /** Months To Payout */
             months_to_payout: number;
             /** Projected Capital */
@@ -199,6 +202,10 @@ export interface components {
             /** Capital Progress Percent */
             capital_progress_percent: number;
             money_path: components["schemas"]["MoneyPath"];
+            /** Annual Inflation Percent */
+            annual_inflation_percent?: string | null;
+            /** Inflation Scenario */
+            inflation_scenario?: "cbr-2026-12-18" | null;
         };
         /** PlanInput */
         PlanInput: {
@@ -281,7 +288,8 @@ export interface components {
          * GoalSaveInput
          * @example {
          *       "as_of": "2027-01-01",
-         *       "estimate_version": "baseline-v1",
+         *       "estimate_version": "fixed-nominal-v1",
+         *       "inflation_scenario": "cbr-2026-12-18",
          *       "initial_capital": "500000.00",
          *       "money_basis": "today",
          *       "monthly_contribution": "15000.00",
@@ -304,6 +312,8 @@ export interface components {
             initial_capital: string;
             /** Monthly Contribution */
             monthly_contribution: string;
+            /** Inflation Scenario */
+            inflation_scenario?: "cbr-2026-12-18" | null;
             /**
              * Money Basis
              * @constant
@@ -341,6 +351,7 @@ export interface components {
          * @example {
          *       "confirmed": true,
          *       "contribution_mode": "direct",
+         *       "inflation_scenario": "cbr-2026-12-18",
          *       "initial_capital": "500000.00",
          *       "monthly_contribution": "15000.00",
          *       "monthly_income": "30000.00",
@@ -362,6 +373,8 @@ export interface components {
             initial_capital: string;
             /** Monthly Contribution */
             monthly_contribution: string;
+            /** Inflation Scenario */
+            inflation_scenario?: "cbr-2026-12-18" | null;
             /**
              * Confirmed
              * @constant

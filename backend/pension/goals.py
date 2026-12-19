@@ -97,7 +97,7 @@ def save_goal(owner, payload: GoalSaveInput, key: UUID) -> SavedPlan | GoalSaveC
     get_user_model().objects.select_for_update().only("pk").get(pk=owner.pk)
     now = current_time()
     as_of = now.date().replace(day=1)
-    fields = payload.model_dump(exclude={"as_of", "estimate_version"})
+    fields = payload.model_dump(exclude={"as_of", "estimate_version", "inflation_scenario"})
 
     previous = GoalRevision.objects.filter(goal__owner=owner, idempotency_key=key).first()
     if previous is not None:
@@ -105,6 +105,7 @@ def save_goal(owner, payload: GoalSaveInput, key: UUID) -> SavedPlan | GoalSaveC
         if (
             estimate.as_of != payload.as_of
             or estimate.estimate_version != payload.estimate_version
+            or estimate.inflation_scenario != payload.inflation_scenario
             or any(getattr(previous, name) != value for name, value in fields.items())
         ):
             return GoalSaveConflict(

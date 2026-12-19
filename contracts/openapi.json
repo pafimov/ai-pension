@@ -186,7 +186,7 @@
             }
           }
         },
-        "description": "После предварительного расчёта и входа передайте параметры плана, `as_of`\nи `estimate_version` из ответа `POST /api/v1/onboarding/preview`.\nПередавайте денежные суммы десятичными строками в сегодняшних рублях.\n\nСервер пересчитает оценку, сохранит её вместе с графиком и сделает эту версию\nактивной. При первом сохранении появится цель. При следующих расчётах её ID\nсохраняется. Повтор с тем же ключом и телом возвращает сохранённую версию.",
+        "description": "После расчёта и входа передайте параметры плана, `as_of`,\n`estimate_version` и `inflation_scenario` из ответа `POST /api/v1/onboarding/preview`.\nПередавайте денежные суммы десятичными строками в сегодняшних рублях.\n\nСервер пересчитает оценку, сохранит её вместе с графиком и сделает эту версию\nактивной. При первом сохранении появится цель. При следующих расчётах её ID\nсохраняется. Повтор с тем же ключом и телом возвращает сохранённую версию.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -329,7 +329,7 @@
             }
           }
         },
-        "description": "После сверки анкеты передайте желаемую выплату, первый месяц и срок выплат,\nнакопления, взнос и `confirmed: true`. Для прямого взноса укажите\n`contribution_mode: \"direct\"`. Для проверки бюджета укажите доход и расходы.\nВход не требуется.\n\nВ ответе будут прогноз выплаты, требуемый взнос, дефицит и точки графика.\nДата `as_of` и версия `estimate_version` нужны для последующего сохранения.\nСам расчёт сохраняется отдельным запросом `PUT /api/v1/goal`.",
+        "description": "После сверки анкеты передайте желаемую выплату, первый месяц и срок выплат,\nнакопления, взнос и `confirmed: true`. Для прямого взноса укажите\n`contribution_mode: \"direct\"`. Для проверки бюджета укажите доход и расходы.\nВход не требуется.\n\nДля оценки фиксированного взноса с инфляцией передайте\n`inflation_scenario: \"cbr-2026-12-18\"`. В ответе будут прогноз выплаты, требуемый\nвзнос, дефицит, точки графика и годовая инфляция для выбранного сценария.\nДля сохранения используйте месяц `as_of`, версию `estimate_version` и сценарий\n`inflation_scenario` из ответа.\nСам расчёт сохраняется отдельным запросом `PUT /api/v1/goal`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -558,7 +558,10 @@
             "type": "string"
           },
           "estimate_version": {
-            "const": "baseline-v1",
+            "enum": [
+              "baseline-v1",
+              "fixed-nominal-v1"
+            ],
             "title": "Estimate Version",
             "type": "string"
           },
@@ -603,6 +606,29 @@
           },
           "money_path": {
             "$ref": "#/components/schemas/MoneyPath"
+          },
+          "annual_inflation_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Inflation Percent"
+          },
+          "inflation_scenario": {
+            "anyOf": [
+              {
+                "const": "cbr-2026-12-18",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inflation Scenario"
           }
         },
         "required": [
@@ -816,7 +842,8 @@
         "additionalProperties": false,
         "example": {
           "as_of": "2027-01-01",
-          "estimate_version": "baseline-v1",
+          "estimate_version": "fixed-nominal-v1",
+          "inflation_scenario": "cbr-2026-12-18",
           "initial_capital": "500000.00",
           "money_basis": "today",
           "monthly_contribution": "15000.00",
@@ -850,6 +877,18 @@
             "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
             "title": "Monthly Contribution",
             "type": "string"
+          },
+          "inflation_scenario": {
+            "anyOf": [
+              {
+                "const": "cbr-2026-12-18",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inflation Scenario"
           },
           "money_basis": {
             "const": "today",
@@ -925,6 +964,7 @@
         "example": {
           "confirmed": true,
           "contribution_mode": "direct",
+          "inflation_scenario": "cbr-2026-12-18",
           "initial_capital": "500000.00",
           "monthly_contribution": "15000.00",
           "monthly_income": "30000.00",
@@ -957,6 +997,18 @@
             "pattern": "^[0-9]+(?:\\.[0-9]{1,2})?$",
             "title": "Monthly Contribution",
             "type": "string"
+          },
+          "inflation_scenario": {
+            "anyOf": [
+              {
+                "const": "cbr-2026-12-18",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inflation Scenario"
           },
           "confirmed": {
             "const": true,

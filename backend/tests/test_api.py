@@ -50,7 +50,7 @@ def payload(**changes):
         "initial_capital": "0.00",
         "monthly_contribution": "8000.00",
         "as_of": "2026-12-01",
-        "estimate_version": "baseline-v1",
+        "estimate_version": "fixed-nominal-v1",
     } | changes
 
 
@@ -100,13 +100,19 @@ def test_auth_and_csrf_boundaries(user):
     )
 
 
-def test_empty_account_and_save_return_matching_preview_without_budget(client, user):
+@pytest.mark.parametrize(
+    ("scenario", "payout", "required"),
+    [(None, "8000.00", "10000.00"), ("cbr-2026-12-18", "7832.33", "10214.07")],
+)
+def test_empty_account_and_save_return_matching_preview_without_budget(
+    client, user, scenario, payout, required
+):
     empty = get(client)
     assert empty.json() == {"plan": None, "legacy_inputs": []}
     assert empty["Cache-Control"] == "no-store, private"
     assert not Goal.objects.exists()
 
-    data = payload()
+    data = payload(inflation_scenario=scenario)
     guest_inputs = {
         k: v for k, v in data.items() if k not in ("money_basis", "as_of", "estimate_version")
     }
@@ -120,19 +126,29 @@ def test_empty_account_and_save_return_matching_preview_without_budget(client, u
     assert preview.status_code == 200, preview.content
     assert preview.json()["monthly_budget"] == "8000.00"
 
-    response = put(client, data)
+    key = uuid4()
+    response = put(client, data, key)
     assert response.status_code == 200, response.content
     saved = response.json()
     assert saved["estimate"] == preview.json() | {"monthly_budget": None}
-    assert saved["estimate"]["projected_monthly_income"] == "8000.00"
-    assert saved["estimate"]["required_monthly_contribution"] == "10000.00"
-    assert saved["inputs"] == guest_inputs | {"money_basis": "today"}
+    assert saved["estimate"]["projected_monthly_income"] == payout
+    assert saved["estimate"]["required_monthly_contribution"] == required
+    assert saved["estimate"]["inflation_scenario"] == scenario
+    assert saved["inputs"] == {
+        name: value
+        for name, value in data.items()
+        if name not in ("inflation_scenario", "as_of", "estimate_version")
+    }
     assert saved["status"] == "shortfall"
     assert saved["next_step"] == "check_required_contribution"
     assert saved["next_contribution_month"] == "2026-12-01"
     assert "owner" not in saved
     assert Goal.objects.get(id=saved["id"]).owner == user
     assert get(client).json() == {"plan": saved, "legacy_inputs": []}
+    changed_scenario = "cbr-2026-12-18" if scenario is None else None
+    conflict = put(client, data | {"inflation_scenario": changed_scenario}, key)
+    assert conflict.status_code == 409
+    assert conflict.json()["code"] == "idempotency_conflict"
 
 
 def test_recalculation_updates_one_goal_and_retry_does_not_restore_old_estimate(client):
@@ -174,6 +190,86 @@ def test_old_estimate_stays_unchanged_and_unsaved_old_preview_requires_recalcula
     assert outdated_date.status_code == outdated_version.status_code == 409
     assert outdated_date.json()["code"] == outdated_version.json()["code"] == "stale_estimate"
     assert GoalRevision.objects.count() == 1
+
+
+def test_stored_baseline_remains_readable_and_does_not_replace_current_calculation(client, user):
+    old_inputs = payload(
+        payout_start="2026-12-01",
+        payout_months=1,
+        initial_capital="10000.00",
+        monthly_contribution="0.00",
+        estimate_version="baseline-v1",
+    )
+    old_estimate = {
+        "monthly_budget": None,
+        "as_of": "2026-12-01",
+        "estimate_version": "baseline-v1",
+        "months_to_payout": 0,
+        "projected_capital": "10000.00",
+        "projected_monthly_income": "10000.00",
+        "required_capital": "10000.00",
+        "required_monthly_contribution": "0.00",
+        "capital_shortfall": "0.00",
+        "monthly_income_shortfall": "0.00",
+        "capital_progress_percent": 100,
+        "money_path": {
+            "total_contributions": "0.00",
+            "total_payouts": "10000.00",
+            "remaining_capital": "0.00",
+            "points": [
+                {
+                    "at": "2026-12-01",
+                    "months_elapsed": 0,
+                    "capital": "10000.00",
+                    "contributed": "0.00",
+                    "paid": "0.00",
+                    "capital_height_bps": 10000,
+                },
+                {
+                    "at": "2027-01-01",
+                    "months_elapsed": 1,
+                    "capital": "0.00",
+                    "contributed": "0.00",
+                    "paid": "10000.00",
+                    "capital_height_bps": 0,
+                },
+            ],
+        },
+    }
+    key = uuid4()
+    goal = Goal.objects.create(owner=user)
+    revision = goal.revisions.create(
+        **{k: v for k, v in old_inputs.items() if k not in ("as_of", "estimate_version")},
+        estimate=old_estimate,
+        confirmed_at=EVALUATION_TIME,
+        idempotency_key=key,
+    )
+    goal.active_revision = revision
+    goal.save(update_fields=["active_revision"])
+
+    response = get(client)
+    assert response.status_code == 200
+    old_plan = response.json()["plan"]
+    assert old_plan["estimate"] == old_estimate | {
+        "annual_inflation_percent": None,
+        "inflation_scenario": None,
+    }
+    assert old_plan["status"] == "update_needed"
+    assert old_plan["next_step"] == "review_inputs"
+    assert old_plan["next_contribution_month"] is None
+    stale = put(client, old_inputs)
+    assert stale.status_code == 409
+    assert stale.json()["code"] == "stale_estimate"
+
+    updated = put(client, payload(inflation_scenario="cbr-2026-12-18"))
+    assert updated.status_code == 200
+    assert updated.json()["id"] == old_plan["id"]
+    replay = put(client, old_inputs, key)
+    assert replay.status_code == 200
+    assert replay.json() == old_plan
+    assert get(client).json()["plan"] == updated.json()
+    revision.refresh_from_db()
+    assert revision.estimate == old_estimate
 
 
 def test_immediate_payout_shortfall_recommends_review_without_a_planned_contribution(client):
@@ -295,6 +391,7 @@ def test_unreadable_body_error(client, body):
         {"payout_start": "2000-01-01"},
         {"payout_start": "2090-02-02"},
         {"as_of": "2026-12-02"},
+        {"inflation_scenario": "unknown"},
     ],
 )
 def test_input_validation(client, changes):

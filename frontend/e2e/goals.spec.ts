@@ -107,6 +107,91 @@ test('recovers legacy inputs and asks for a fresh target in present-day rubles',
   await expect(page.getByLabel('Посильный взнос в месяц, ₽')).toHaveValue('15000.00');
 });
 
+test('opens a saved baseline estimate with its original figures and assumptions', async ({
+  page,
+}) => {
+  const historical: GoalState = {
+    plan: {
+      id: '85770506-25b5-4323-8a77-e96bf9303721',
+      saved_at: '2026-04-04T10:05:00Z',
+      status: 'update_needed',
+      next_step: 'review_inputs',
+      next_contribution_month: null,
+      inputs: {
+        monthly_income: '10000.00',
+        money_basis: 'today',
+        payout_start: '2027-04-01',
+        payout_months: 12,
+        initial_capital: '0.00',
+        monthly_contribution: '8000.00',
+      },
+      estimate: {
+        as_of: '2026-04-01',
+        estimate_version: 'baseline-v1',
+        inflation_scenario: null,
+        annual_inflation_percent: null,
+        monthly_budget: null,
+        months_to_payout: 12,
+        projected_capital: '96000.00',
+        projected_monthly_income: '8000.00',
+        required_capital: '120000.00',
+        required_monthly_contribution: '10000.00',
+        capital_shortfall: '24000.00',
+        monthly_income_shortfall: '2000.00',
+        capital_progress_percent: 80,
+        money_path: {
+          total_contributions: '96000.00',
+          total_payouts: '96000.00',
+          remaining_capital: '0.00',
+          points: [
+            {
+              months_elapsed: 0,
+              at: '2026-04-01',
+              capital: '0.00',
+              paid: '0.00',
+              contributed: '0.00',
+              capital_height_bps: 0,
+            },
+            {
+              months_elapsed: 12,
+              at: '2027-04-01',
+              capital: '96000.00',
+              paid: '0.00',
+              contributed: '96000.00',
+              capital_height_bps: 10000,
+            },
+            {
+              months_elapsed: 24,
+              at: '2028-04-01',
+              capital: '0.00',
+              paid: '96000.00',
+              contributed: '96000.00',
+              capital_height_bps: 0,
+            },
+          ],
+        },
+      },
+    },
+    legacy_inputs: [],
+  };
+  await page.route(goalUrl, (route) => route.fulfill({ json: historical }));
+  await page.goto('/goals');
+  await signIn(page);
+  const forecast = page.getByRole('region', { name: 'Прогноз личной пенсии' });
+  await expect(forecast.getByText('Обновите оценку', { exact: true })).toBeVisible();
+  await forecast.getByRole('button', { name: 'Открыть расчёт', exact: true }).click();
+  const summary = page.locator('.result-hero');
+  await expect(summary.getByText(/^8\s000\s₽$/)).toBeVisible();
+  await expect(
+    summary.getByText(
+      'В этой оценке взносы указаны в сегодняшних рублях и растут вместе с ценами.',
+    ),
+  ).toBeVisible();
+  await expect(summary.getByText(/фиксированным|инфляции 4%/i)).toHaveCount(0);
+  await page.getByText('Как это рассчитано', { exact: true }).click();
+  await expect(page.getByText(/Складываем 12 взносов по 8\s000\s₽/)).toBeVisible();
+});
+
 test('saves and replaces one plan, restores its exact estimate and fits the cabinet on mobile', async ({
   page,
 }) => {
@@ -140,29 +225,39 @@ test('saves and replaces one plan, restores its exact estimate and fits the cabi
   if (existing.plan !== null) expect(first.id).toBe(existing.plan.id);
   expect(first).toMatchObject({
     inputs: { payout_start: `${firstPayout}-01`, monthly_contribution: '8000.00' },
-    estimate: { projected_monthly_income: '8000.00', monthly_income_shortfall: '2000.00' },
+    estimate: {
+      estimate_version: 'fixed-nominal-v1',
+      inflation_scenario: 'cbr-2026-12-18',
+      annual_inflation_percent: '4.00',
+      projected_capital: '93988.01',
+      projected_monthly_income: '7832.33',
+      monthly_income_shortfall: '2167.67',
+      required_monthly_contribution: '10214.07',
+    },
     status: 'shortfall',
   });
   await page.getByRole('button', { name: 'Открыть мою пенсию', exact: true }).click();
   await expect(page).toHaveURL(/\/goals\/?$/);
   await expect(page.getByText('До цели не хватает', { exact: true })).toBeVisible();
   const forecast = page.getByRole('region', { name: 'Прогноз личной пенсии' });
-  await expect(forecast.getByText(/8\s000\s₽/)).toBeVisible();
+  await expect(forecast.getByText(/^7\s832,33\s₽$/)).toBeVisible();
   await expect(forecast.getByText('1 год', { exact: true })).toBeVisible();
   const next = page.getByRole('region', { name: 'Ближайший шаг' });
   await expect(next.getByText('Ближайший плановый взнос', { exact: true })).toBeVisible();
-  await expect(next.getByRole('button', { name: /Проверить взнос 10\s000\s₽/ })).toBeVisible();
+  await expect(next.getByRole('button', { name: /Проверить взнос 10\s214,07\s₽/ })).toBeVisible();
   const questions = page.getByRole('region', { name: 'Вопросы о вашем плане' });
   const firstQuestion = questions.getByText('Когда начнутся выплаты?', { exact: true });
   await firstQuestion.press('Enter');
-  await expect(questions.getByText(/Прогноз личной пенсии составляет 8\s000\s₽/)).toBeVisible();
+  await expect(questions.getByText(/Прогноз личной пенсии составляет 7\s832,33\s₽/)).toBeVisible();
   await firstQuestion.press('Enter');
-  await expect(questions.getByText(/Прогноз личной пенсии составляет 8\s000\s₽/)).not.toBeVisible();
+  await expect(
+    questions.getByText(/Прогноз личной пенсии составляет 7\s832,33\s₽/),
+  ).not.toBeVisible();
   expect(calculations).toBe(1);
 
   await page.getByRole('button', { name: 'Открыть расчёт', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Что будет с накоплениями' })).toBeVisible();
-  await expect(page.getByText(/^8\s000\s₽$/).first()).toBeVisible();
+  await expect(page.locator('.result-hero').getByText(/^7\s832,33\s₽$/)).toBeVisible();
   expect(calculations).toBe(1);
   await page.getByRole('button', { name: 'Изменить взнос', exact: true }).click();
   const contribution = page.getByLabel('Посильный взнос в месяц, ₽');
@@ -173,7 +268,13 @@ test('saves and replaces one plan, restores its exact estimate and fits the cabi
   expect(latest).toMatchObject({
     id: first.id,
     inputs: { monthly_contribution: '12000.00' },
-    estimate: { projected_monthly_income: '12000.00', as_of: first.estimate.as_of },
+    estimate: {
+      estimate_version: 'fixed-nominal-v1',
+      inflation_scenario: 'cbr-2026-12-18',
+      projected_capital: '140982.02',
+      projected_monthly_income: '11748.50',
+      as_of: first.estimate.as_of,
+    },
     status: 'covered',
   });
   await page.getByRole('button', { name: 'Открыть мою пенсию', exact: true }).click();
@@ -183,7 +284,7 @@ test('saves and replaces one plan, restores its exact estimate and fits the cabi
     page.reload(),
   ]);
   expect((await reloaded.json()) as GoalState).toMatchObject({ plan: latest });
-  await expect(page.getByText(/12\s000\s₽/).first()).toBeVisible();
+  await expect(forecast.getByText(/^11\s748,50\s₽$/)).toBeVisible();
 
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
@@ -226,7 +327,8 @@ test('a guest saves on sign-in and retries the same update after connection and 
       expect(body).toMatchObject({
         monthly_income: '10000.00',
         monthly_contribution: '4000.00',
-        estimate_version: 'baseline-v1',
+        estimate_version: 'fixed-nominal-v1',
+        inflation_scenario: 'cbr-2026-12-18',
       });
       expect(body).not.toHaveProperty('take_home_income');
       expect(body).not.toHaveProperty('monthly_expenses');
@@ -262,9 +364,9 @@ test('a guest saves on sign-in and retries the same update after connection and 
   await page.getByRole('button', { name: 'Открыть мою пенсию', exact: true }).click();
   await expect(page).toHaveURL(/\/goals\/?$/);
   const forecast = page.getByRole('region', { name: 'Прогноз личной пенсии' });
-  await expect(forecast.getByText(/4\s000\s₽/)).toBeVisible();
+  await expect(forecast.getByText(/^3\s916,16\s₽$/)).toBeVisible();
   await page.reload();
-  await expect(forecast.getByText(/4\s000\s₽/)).toBeVisible();
+  await expect(forecast.getByText(/^3\s916,16\s₽$/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 

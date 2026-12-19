@@ -180,8 +180,8 @@ def put_current_goal(
     ],
     expected_account: ExpectedAccount = None,
 ):
-    """После предварительного расчёта и входа передайте параметры плана, `as_of`
-    и `estimate_version` из ответа `POST /api/v1/onboarding/preview`.
+    """После расчёта и входа передайте параметры плана, `as_of`,
+    `estimate_version` и `inflation_scenario` из ответа `POST /api/v1/onboarding/preview`.
     Передавайте денежные суммы десятичными строками в сегодняшних рублях.
 
     Сервер пересчитает оценку, сохранит её вместе с графиком и сделает эту версию
@@ -258,8 +258,11 @@ def onboarding_preview(request, payload: OnboardingPreviewInput):
     `contribution_mode: "direct"`. Для проверки бюджета укажите доход и расходы.
     Вход не требуется.
 
-    В ответе будут прогноз выплаты, требуемый взнос, дефицит и точки графика.
-    Дата `as_of` и версия `estimate_version` нужны для последующего сохранения.
+    Для оценки фиксированного взноса с инфляцией передайте
+    `inflation_scenario: "cbr-2026-12-18"`. В ответе будут прогноз выплаты, требуемый
+    взнос, дефицит, точки графика и годовая инфляция для выбранного сценария.
+    Для сохранения используйте месяц `as_of`, версию `estimate_version` и сценарий
+    `inflation_scenario` из ответа.
     Сам расчёт сохраняется отдельным запросом `PUT /api/v1/goal`.
     """
     as_of = timezone.now().date().replace(day=1)

@@ -75,8 +75,8 @@ export function MoneyPath({ result, answers }: { result: OnboardingPreview; answ
       <div className="money-path-heading">
         <h2 id={headingId}>Что будет с накоплениями</h2>
         <p>
-          Остаток показан в сегодняшних рублях. Взносы пополняют накопления, а после начала выплат
-          деньги постепенно расходуются.
+          Накопления и выплаты показаны в сегодняшних рублях. Взносы пополняют накопления, а после
+          начала выплат деньги постепенно расходуются.
         </p>
       </div>
 
@@ -187,7 +187,7 @@ export function MoneyPath({ result, answers }: { result: OnboardingPreview; answ
             <strong>{formatMoney(start.capital)}</strong>
             <p>
               {accumulation > 0
-                ? `Взносы за весь период ${formatMoney(path.total_contributions)}`
+                ? `Взносы в сегодняшних рублях ${formatMoney(path.total_contributions)}`
                 : 'Выплаты начинаются сейчас.'}
             </p>
           </dd>
@@ -220,7 +220,7 @@ export function MoneyPath({ result, answers }: { result: OnboardingPreview; answ
             ))}
           </select>
           <p id={dateHintId} className="money-path-hint">
-            Суммы на начало выбранного месяца.
+            Суммы в сегодняшних рублях на начало выбранного месяца.
           </p>
         </div>
         <div className="money-path-inspection" aria-live="polite" aria-atomic="true">

@@ -215,9 +215,9 @@
 .journey-back {
   display: inline-flex;
   align-items: center;
+  justify-self: start;
   gap: 0.5rem;
-  margin: -0.25rem 0 0.7rem -0.55rem;
-  min-height: 42px;
+  margin-inline-start: -0.55rem;
   padding: 0.35rem 0.55rem;
   background: transparent;
   font-weight: 600;
@@ -238,7 +238,6 @@
   color: var(--muted);
   font-size: 0.88rem;
   font-weight: 600;
-  max-width: 28rem;
   align-items: center;
 }
 
@@ -471,9 +470,8 @@ progress::-moz-progress-bar {
 
 .result-overview {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: 1rem clamp(1.5rem, 4vw, 3rem);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -481,21 +479,20 @@ progress::-moz-progress-bar {
 }
 
 .result-hero {
-  min-width: 0;
   display: grid;
-  gap: 1.05rem;
+  gap: 1.25rem;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 
-.result-hero p,
-.result-hero > span {
-  color: var(--muted);
-  font-size: 0.95rem;
+.result-payout-label,
+.result-payout-unit {
+  font-weight: 580;
 }
 
-.result-hero strong {
+.result-hero-value {
   display: block;
+  margin-top: 0.3rem;
   color: var(--ink);
   font-size: clamp(2rem, 5.2vw, 3.5rem);
   font-weight: 680;
@@ -505,56 +502,52 @@ progress::-moz-progress-bar {
   overflow-wrap: anywhere;
 }
 
-.result-hero-value {
+.result-payout-unit {
   margin-top: 0.3rem;
 }
 
-.result-comparison {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
-  margin: 0;
+.result-payout-basis {
+  max-inline-size: 75ch;
 }
 
-.result-comparison dd {
-  font-size: clamp(1.15rem, 2.8vw, 1.45rem);
-  font-weight: 650;
+.result-payout-basis p + p {
+  margin-top: 0.45rem;
 }
 
-.result-timeline {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-  margin: 0;
-  padding-inline-start: 1.35rem;
-  border-inline-start: 1px solid var(--border);
+.result-payout-basis strong {
+  font-weight: 680;
 }
 
-.result-timeline > div {
+.result-payout-example strong {
+  white-space: nowrap;
+}
+
+.result-facts {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1rem;
-  align-items: baseline;
-  padding-block: 0.7rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.result-timeline > div:first-child {
-  padding-top: 0.25rem;
-}
-
-.result-timeline > div:last-child {
-  border: 0;
-  padding-bottom: 0;
-}
-
-.result-timeline dd {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.9rem clamp(0.85rem, 2vw, 1.5rem);
   margin: 0;
-  text-align: right;
+  padding-block: 0.95rem;
+  border-block: 1px solid var(--border);
+}
+
+.result-facts > div {
+  min-width: 0;
+}
+
+.result-facts dt {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.result-facts dd {
+  margin: 0.15rem 0 0;
+  font-size: clamp(1.05rem, 1.8vw, 1.25rem);
   font-weight: 650;
-  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .result-progress {
-  grid-column: 1 / -1;
   display: grid;
   gap: 0.55rem;
   border-top: 1px solid var(--border);
@@ -619,7 +612,6 @@ progress::-moz-progress-bar {
 }
 
 .result-investments {
-  grid-column: 1 / -1;
   margin-top: 0.4rem;
   padding-top: 1.35rem;
   border-top: 1px solid var(--border);
@@ -642,20 +634,11 @@ progress::-moz-progress-bar {
   line-height: 1.35;
 }
 
-.result-investment-steps p,
-.result-investment-note {
-  color: var(--muted);
-  font-size: 0.91rem;
-  line-height: 1.55;
-}
-
 .result-investment-steps p {
   margin-top: 0.4rem;
-}
-
-.result-investment-note {
-  max-width: 70ch;
-  margin-top: 0.9rem;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 .calculation-note {
@@ -686,13 +669,6 @@ progress::-moz-progress-bar {
   font-size: 0.9rem;
   line-height: 1.55;
   margin-top: 0.8rem;
-}
-
-.result-overview > .result-note,
-.result-overview > .result-actions,
-.result-overview > .step-description,
-.result-overview > .calculation-note {
-  grid-column: 1 / -1;
 }
 
 .result-overview > .step-description {
@@ -825,15 +801,8 @@ progress::-moz-progress-bar {
     font-size: clamp(1.9rem, 7.3vw, 2.45rem);
   }
 
-  .result-overview {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .result-timeline {
-    padding-top: 1rem;
-    padding-inline-start: 0;
-    border-top: 1px solid var(--border);
-    border-inline-start: 0;
+  .result-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .result-metrics {
@@ -882,9 +851,4 @@ progress::-moz-progress-bar {
   .journey-form {
     padding: 1rem;
   }
-}
-
-.estimate-basis {
-  margin-top: 0.4rem;
-  font-size: 0.83rem;
 }

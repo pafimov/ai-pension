@@ -28,6 +28,8 @@ PositiveMoney = Annotated[
     BeforeValidator(money_is_string, json_schema_input_type=MoneyText),
 ]
 PayoutMonths = Annotated[int, Field(strict=True, ge=1, le=1200)]
+InflationScenario = Literal["cbr-2026-12-18"]
+EstimateVersion = Literal["baseline-v1", "fixed-nominal-v1"]
 
 
 def parse_first_day(value):
@@ -46,6 +48,7 @@ class CalculationInput(Schema):
     payout_months: PayoutMonths
     initial_capital: Money
     monthly_contribution: Money
+    inflation_scenario: InflationScenario | None = None
 
 
 class PlanInput(Schema):
@@ -68,7 +71,8 @@ class GoalSaveInput(CalculationInput):
                 "monthly_contribution": "15000.00",
                 "money_basis": "today",
                 "as_of": "2027-01-01",
-                "estimate_version": "baseline-v1",
+                "estimate_version": "fixed-nominal-v1",
+                "inflation_scenario": "cbr-2026-12-18",
             }
         }
     )
@@ -108,6 +112,7 @@ class OnboardingPreviewInput(CalculationInput):
                 "monthly_contribution": "15000.00",
                 "confirmed": True,
                 "contribution_mode": "direct",
+                "inflation_scenario": "cbr-2026-12-18",
             }
         }
     )
@@ -166,7 +171,7 @@ class MoneyPath(Schema):
 class OnboardingPreview(Schema):
     monthly_budget: str | None
     as_of: Annotated[date, Field(description="Первый день месяца оценки")]
-    estimate_version: Literal["baseline-v1"]
+    estimate_version: EstimateVersion
     months_to_payout: int
     projected_capital: str
     projected_monthly_income: str
@@ -176,6 +181,8 @@ class OnboardingPreview(Schema):
     monthly_income_shortfall: str
     capital_progress_percent: int
     money_path: MoneyPath
+    annual_inflation_percent: str | None = None
+    inflation_scenario: InflationScenario | None = None
 
 
 class SavedPlan(Schema):

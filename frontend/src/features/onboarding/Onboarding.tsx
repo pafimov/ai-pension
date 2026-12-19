@@ -280,6 +280,7 @@ export function Onboarding({
       }
       const input = {
         confirmed: true as const,
+        inflation_scenario: 'cbr-2026-12-18' as const,
         monthly_income: normalized.target,
         payout_start: `${normalized.start}-01`,
         payout_months: months,
@@ -529,5 +530,6 @@ function savePayload(answers: Answers, months: number, preview: OnboardingPrevie
     monthly_contribution: answers.contribution,
     as_of: preview.as_of,
     estimate_version: preview.estimate_version,
+    inflation_scenario: preview.inflation_scenario ?? null,
   };
 }
