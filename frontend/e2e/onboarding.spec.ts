@@ -266,6 +266,9 @@ for (const { name, viewport, isMobile } of viewports) {
         resultSummary.getByText('В сегодняшних рублях. По плану выплаты растут вместе с ценами'),
       ).toBeVisible();
       await expect(
+        resultSummary.getByText(/через 10 лет на 44\s400\s₽.*30\s000\s₽ сегодня/),
+      ).toBeVisible();
+      await expect(
         resultSummary.getByText('Ежемесячный взнос остаётся фиксированным'),
       ).toBeVisible();
       await expect(
